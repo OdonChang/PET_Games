@@ -1,0 +1,3040 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>像素怪獸對打機 v6（長玩存檔封測版）</title>
+  <style>
+    /* =====================================================================
+       1. 核心設計系統 & 100dvh 零滑動掌機結構 (100% 純自包含 CSS)
+       ===================================================================== */
+    :root {
+      --bg-outer: #050811;
+      --shell-bg: linear-gradient(165deg, #222d44 0%, #131b2c 54%, #0a0f1c 100%);
+      --shell-border: #364866;
+      --panel-bg: rgba(13, 21, 38, 0.92);
+      --panel-border: rgba(71, 85, 105, 0.72);
+      --sub-bg: rgba(7, 12, 22, 0.88);
+      --lcd-frame: #060a14;
+      --lcd-bg: #08121a;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --c-strike: #f97316;
+      --c-counter: #38bdf8;
+      --c-break: #c084fc;
+      --c-gold: #fde047;
+      --c-green: #34d399;
+      --c-red: #fb7185;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 44%),
+        radial-gradient(circle at 82% 88%, rgba(192, 132, 252, 0.14), transparent 45%),
+        var(--bg-outer);
+      color: var(--text-main);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-pixel {
+      font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, Consolas, "Noto Sans TC", monospace;
+      letter-spacing: 0.03em;
+    }
+    .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .hidden { display: none !important; }
+
+    /* 鎖死 100dvh 掌機主外殼 */
+    .handheld-app {
+      height: 100dvh;
+      width: 100%;
+      max-width: 430px;
+      margin: 0 auto;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--shell-bg);
+      border-left: 1px solid var(--shell-border);
+      border-right: 1px solid var(--shell-border);
+      box-shadow: 0 0 65px rgba(0, 0, 0, 0.92);
+      padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom));
+      gap: 6px;
+      position: relative;
+    }
+
+    /* =====================================================================
+       2. ZONE 1：頂部精簡狀態列 (~10% 高度)
+       ===================================================================== */
+    .zone-top {
+      flex: 0 0 56px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .top-id {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .top-name {
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      height: 25px;
+      padding: 0 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.42);
+      background: linear-gradient(180deg, #25334e, #162033);
+      color: #e2e8f0;
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+    }
+    .pill-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.6); }
+
+    .badge-dot {
+      background: #e11d48;
+      color: #fff;
+      font-size: 9px;
+      padding: 0 4px;
+      border-radius: 999px;
+      font-weight: 900;
+      line-height: 14px;
+    }
+
+    .top-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      font-size: 9.5px;
+    }
+
+    .micro-track {
+      flex: 1;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .micro-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    /* 徽章元件 */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 9px;
+      font-weight: 900;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .b-s0 { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.5); }
+    .b-s1 { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.5); }
+    .b-s2 { background: rgba(251, 146, 60, 0.24); color: #fdba74; border-color: rgba(251, 146, 60, 0.55); }
+    .b-s3 { background: linear-gradient(135deg, rgba(232, 121, 249, 0.38), rgba(251, 191, 36, 0.34)); color: #fef08a; border-color: #fde047; }
+    .r-R   { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.55); }
+    .r-SR  { background: rgba(192, 132, 252, 0.25); color: #e9d5ff; border-color: rgba(192, 132, 252, 0.65); }
+    .r-SSR { background: rgba(251, 191, 36, 0.26); color: #fef08a; border-color: #fbbf24; }
+    .b-unk { background: rgba(30, 41, 59, 0.92); color: #cbd5e1; border-color: #64748b; border-style: dashed; }
+
+    /* =====================================================================
+       3. ZONE 2：中央像素大舞台 (~48% 高度，Canvas + 原地疊層)
+       ===================================================================== */
+    .zone-stage {
+      flex: 1 1 48%;
+      min-height: 0;
+      background: var(--lcd-frame);
+      border: 2px solid #25344f;
+      border-radius: 18px;
+      padding: 5px;
+      box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.92), 0 0 22px rgba(56, 189, 248, 0.08);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .stage-viewport {
+      flex: 1;
+      min-height: 0;
+      border-radius: 12px;
+      background: var(--lcd-bg);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #stageCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      z-index: 1;
+    }
+
+    .stage-viewport::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0px, rgba(0,0,0,0.13) 1px, transparent 1px, transparent 3px);
+      pointer-events: none;
+      z-index: 18;
+    }
+
+    .stage-hud {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 7px;
+      pointer-events: none;
+    }
+    .stage-hud button { pointer-events: auto; }
+
+    /* 即時基因偏移預兆條 (Gene Drift Omen) */
+    .omen-bar {
+      background: rgba(6, 11, 22, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 9px;
+      padding: 4px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 9.5px;
+    }
+
+    .stage-footer-bar {
+      background: rgba(6, 11, 22, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.85);
+      border-radius: 9px;
+      padding: 4px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* 戰鬥雙方狀態條 */
+    .b-hud-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .b-card {
+      background: rgba(6, 11, 22, 0.88);
+      border: 1px solid rgba(71, 85, 105, 0.85);
+      border-radius: 9px;
+      padding: 4px 6px;
+    }
+    .b-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5px;
+      font-weight: 900;
+      gap: 3px;
+      margin-bottom: 2px;
+    }
+    .b-hp-bar {
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 3px;
+    }
+    .b-sub-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      font-size: 8.5px;
+    }
+    .break-pips { display: inline-flex; gap: 2px; align-items: center; }
+    .break-pip { width: 8px; height: 5px; border-radius: 2px; background: #334155; border: 1px solid #475569; }
+    .break-pip.on { background: #facc15; border-color: #fef08a; box-shadow: 0 0 5px #facc15; }
+    .break-pip.armor { background: #38bdf8; border-color: #bae6fd; box-shadow: 0 0 5px #38bdf8; }
+
+    .enemy-intel-bar {
+      background: rgba(9, 14, 28, 0.88);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      border-radius: 8px;
+      padding: 3px 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 9px;
+      margin-top: 3px;
+    }
+
+    /* 養成 4 軸基因底條 */
+    .gene-strip {
+      position: relative;
+      z-index: 12;
+      background: rgba(5, 9, 18, 0.92);
+      border-top: 1px solid rgba(51, 65, 85, 0.8);
+      padding: 4px 8px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* 暗牌碰撞揭示層 & Cut-In 橫幅 */
+    .clash-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 26;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .clash-card {
+      width: 82px;
+      padding: 7px 5px;
+      border-radius: 11px;
+      background: rgba(10, 17, 32, 0.96);
+      border: 2px solid #94a3b8;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+      animation: slam-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .clash-card.win  { border-color: #fde047; box-shadow: 0 0 22px rgba(253, 224, 71, 0.78); transform: scale(1.08); }
+    .clash-card.lose { border-color: #64748b; opacity: 0.6; filter: grayscale(0.45); transform: scale(0.92); }
+    .clash-card.tie  { border-color: #38bdf8; box-shadow: 0 0 16px rgba(56, 189, 248, 0.65); }
+    @keyframes slam-in { 0% { opacity: 0; transform: scale(1.45) translateY(-10px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+
+    .clash-vs {
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 900;
+      color: #0f172a;
+      background: #fde047;
+      box-shadow: 0 0 16px rgba(253, 224, 71, 0.9);
+      animation: slam-in 0.22s ease-out forwards;
+    }
+
+    .cutin-bar {
+      position: absolute;
+      left: 0; right: 0;
+      top: 42%;
+      transform: translateY(-50%);
+      z-index: 32;
+      padding: 7px 10px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.96);
+      border-top: 2px solid #fde047;
+      border-bottom: 2px solid #fde047;
+      background: linear-gradient(90deg, transparent 0%, rgba(15, 23, 42, 0.95) 12%, rgba(126, 34, 206, 0.95) 50%, rgba(15, 23, 42, 0.95) 88%, transparent 100%);
+      box-shadow: 0 0 26px rgba(251, 191, 36, 0.7);
+      pointer-events: none;
+      animation: cutin-anim 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .cutin-bar.reveal {
+      background: linear-gradient(90deg, transparent 0%, rgba(30, 10, 18, 0.96) 12%, rgba(190, 18, 60, 0.96) 50%, rgba(30, 10, 18, 0.96) 88%, transparent 100%);
+      border-color: #fb7185;
+    }
+    @keyframes cutin-anim {
+      0%   { opacity: 0; transform: translate(-45%, -50%) skewX(-12deg) scaleY(0.4); }
+      14%  { opacity: 1; transform: translate(0, -50%) skewX(-6deg) scaleY(1.05); }
+      80%  { opacity: 1; transform: translate(0, -50%) skewX(-4deg) scaleY(1); }
+      100% { opacity: 0; transform: translate(40%, -50%) skewX(-10deg) scaleY(0.5); }
+    }
+
+    /* 原地特訓 / 格擋 / 二選一事件彈層 */
+    .in-stage-modal {
+      position: absolute;
+      inset: 7px;
+      z-index: 28;
+      background: rgba(8, 14, 28, 0.96);
+      border: 2px solid #818cf8;
+      border-radius: 12px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.88);
+    }
+
+    .timing-track {
+      position: relative;
+      height: 20px;
+      border-radius: 7px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+    .t-good { position: absolute; top: 0; bottom: 0; left: 26%; width: 48%; background: rgba(16, 185, 129, 0.35); }
+    .t-perf { position: absolute; top: 0; bottom: 0; left: 43%; width: 14%; background: rgba(251, 191, 36, 0.9); border-left: 1px solid #fef08a; border-right: 1px solid #fef08a; box-shadow: 0 0 10px #fbbf24; }
+    .t-cur  { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 8px #fff; }
+
+    .rock-lane {
+      position: relative;
+      height: 54px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .rock-parry-zone {
+      position: absolute;
+      left: 16%;
+      top: 0; bottom: 0;
+      width: 22%;
+      border-left: 2px dashed #38bdf8;
+      border-right: 2px dashed #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 900;
+      color: #7dd3fc;
+    }
+    .rock-obj {
+      position: absolute;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      margin-top: -13px;
+      margin-left: -13px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #94a3b8, #475569);
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.7);
+    }
+
+    @keyframes shake-sm { 0%,100%{transform:translate(0,0)} 25%{transform:translate(-4px,2px)} 50%{transform:translate(4px,-2px)} 75%{transform:translate(-3px,-1px)} }
+    @keyframes shake-lg { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-7px,4px)} 40%{transform:translate(7px,-4px)} 60%{transform:translate(-5px,-3px)} 80%{transform:translate(5px,2px)} }
+    .anim-shake-sm { animation: shake-sm 0.25s linear; }
+    .anim-shake-lg { animation: shake-lg 0.35s linear; }
+
+    /* =====================================================================
+       4. ZONE 3：底部大拇指操控區 (~42% 高度 + 固定 3 分頁導覽列)
+       ===================================================================== */
+    .zone-bottom {
+      flex: 0 0 42%;
+      min-height: 248px;
+      max-height: 365px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .ctrl-workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      overflow-y: auto;
+    }
+    .ctrl-workspace::-webkit-scrollbar { width: 0; height: 0; }
+
+    .btn {
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      border-radius: 12px;
+      background: linear-gradient(180deg, #273552 0%, #172135 100%);
+      color: #f8fafc;
+      font-family: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.06s ease, filter 0.1s ease;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.68); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5); }
+
+    .btn-strike  { background: linear-gradient(180deg, #ea580c, #b91c1c); border-color: rgba(251, 146, 60, 0.72); }
+    .btn-counter { background: linear-gradient(180deg, #0284c7, #1d4ed8); border-color: rgba(56, 189, 248, 0.72); }
+    .btn-break   { background: linear-gradient(180deg, #9333ea, #6b21a8); border-color: rgba(192, 132, 252, 0.75); }
+    .btn-emerald { background: linear-gradient(180deg, #059669, #0f766e); border-color: rgba(52, 211, 153, 0.68); }
+    .btn-gold    { background: linear-gradient(135deg, #fde047, #f97316 55%, #e11d48); border-color: #fef08a; color: #0f172a; }
+    .btn-cosmic  { background: linear-gradient(135deg, #d946ef, #6366f1); border-color: #f5d0fe; color: #fff; }
+
+    .card-threat-up {
+      box-shadow: 0 3px 0 rgba(0,0,0,0.62), 0 0 14px rgba(253, 224, 71, 0.65), inset 0 0 10px rgba(253, 224, 71, 0.22) !important;
+      border-color: #fde047 !important;
+    }
+
+    .grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; min-height: 0; }
+    .thumb-btn { flex-direction: column; align-items: flex-start; justify-content: center; padding: 6px 8px; text-align: left; height: 100%; min-height: 44px; }
+    .thumb-top { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 900; }
+    .thumb-sub { font-size: 9px; opacity: 0.88; margin-top: 2px; font-weight: 600; }
+    .cost-tag  { font-size: 8.5px; background: rgba(0,0,0,0.35); padding: 1px 4px; border-radius: 5px; color: #fef08a; }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      background: rgba(7, 12, 22, 0.85);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      flex-shrink: 0;
+    }
+    .mode-pill {
+      height: 27px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .mode-pill.active { background: linear-gradient(180deg, #334155, #1e293b); color: #fff; }
+
+    .match-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 11px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+    }
+    .match-card.locked { opacity: 0.45; filter: grayscale(0.5); }
+
+    .battle-top-strip { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .tagin-btn {
+      flex: 1;
+      height: 33px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: rgba(15, 23, 42, 0.92);
+      color: #e2e8f0;
+      font-size: 9.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+    .tagin-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+    .ult-btn {
+      height: 33px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: 1px solid #64748b;
+      background: #1e293b;
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ult-btn.ready { border-color: #fde047; color: #fde047; background: rgba(180, 83, 9, 0.45); }
+    .ult-btn.armed { background: linear-gradient(135deg, #fde047, #f97316); color: #0f172a; border-color: #fff; box-shadow: 0 0 14px rgba(251, 191, 36, 0.9); }
+
+    .cards-3-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; min-height: 74px; }
+    .mind-card { flex-direction: column; justify-content: space-between; padding: 6px 4px; text-align: center; height: 100%; }
+    .mind-tag { font-size: 8.5px; padding: 1px 5px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); color: #fef08a; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .squad-slot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .squad-card {
+      background: var(--sub-bg);
+      border: 1px solid #384966;
+      border-radius: 10px;
+      padding: 5px;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .squad-card.selected { border-color: #fde047; box-shadow: 0 0 10px rgba(253, 224, 71, 0.35); }
+    .squad-card.locked { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
+
+    .bottom-nav { flex: 0 0 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .nav-btn {
+      border-radius: 12px;
+      border: 1px solid rgba(71, 85, 105, 0.75);
+      background: rgba(11, 18, 32, 0.94);
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .nav-btn.active { background: linear-gradient(180deg, #273759, #18233a); color: #fff; border-color: #38bdf8; box-shadow: 0 0 10px rgba(56, 189, 248, 0.25); }
+    .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* =====================================================================
+       5. 底部抽屜 (背包 / 圖鑑進化樹 / 存檔與好友對戰碼 / 餵食 / MVP)
+       ===================================================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(2, 6, 16, 0.78);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .drawer-sheet {
+      width: 100%;
+      max-width: 430px;
+      max-height: 80dvh;
+      background: #0e1628;
+      border-top: 2px solid #38bdf8;
+      border-left: 1px solid #334155;
+      border-right: 1px solid #334155;
+      border-radius: 22px 22px 0 0;
+      padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.88);
+      animation: sheet-up 0.2s ease-out;
+    }
+    @keyframes sheet-up { from { transform: translateY(36px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+
+    .drawer-handle { width: 38px; height: 4px; border-radius: 999px; background: #475569; margin: 0 auto 2px; }
+    .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .drawer-scroll { overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px; }
+    .drawer-scroll::-webkit-scrollbar { width: 4px; }
+    .drawer-scroll::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+
+    .slot-card {
+      background: var(--sub-bg);
+      border: 1px solid #334155;
+      border-radius: 11px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .select-box, .code-area {
+      width: 100%;
+      background: #091020;
+      color: #f8fafc;
+      border: 1px solid #384966;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: inherit;
+    }
+    .code-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      resize: none;
+      height: 54px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .mvp-bar-row { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; }
+    .mvp-bar-head { display: flex; justify-content: space-between; font-weight: 800; }
+    .mvp-bar-track { height: 9px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .mvp-bar-fill { height: 100%; border-radius: 999px; }
+
+    .toast-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 95;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #38bdf8;
+      color: #a5f3fc;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 7px 14px;
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.85);
+      max-width: 90vw;
+      text-align: center;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="handheld-app">
+
+    <!-- ================================================================== -->
+    <!-- ZONE 1: 頂部精簡狀態列 (~10% 高度)                                  -->
+    <!-- ================================================================== -->
+    <header class="zone-top">
+      <div class="top-row">
+        <div class="top-id">
+          <span id="topName" class="top-name font-pixel">初始微光幼體</span>
+          <span id="topStageBadge" class="badge b-s0">0階幼體</span>
+        </div>
+        <div class="top-btns">
+          <button id="btnBag" type="button" class="pill-btn" style="border-color:rgba(251,191,36,0.6);color:#fde68a;">
+            <span>🎒</span><span id="bagCount" class="badge-dot">0</span>
+          </button>
+          <button id="btnCodex" type="button" class="pill-btn" style="border-color:rgba(192,132,252,0.6);color:#e9d5ff;">
+            <span>📖 圖鑑</span>
+          </button>
+          <button id="btnSettings" type="button" class="pill-btn" style="border-color:rgba(56,189,248,0.6);color:#67e8f9;">
+            <span>⚙️ 存檔/對戰碼</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="top-subbar">
+        <span id="topApChip" class="font-mono" style="color:#67e8f9;font-weight:900;">⏳ AP 4/4</span>
+        <div style="flex:1;display:flex;align-items:center;gap:5px;">
+          <span style="color:#6ee7b7;font-weight:800;">💚 體力</span>
+          <div class="micro-track"><div id="topStaBar" class="micro-fill" style="width:100%;background:linear-gradient(90deg,#10b981,#34d399);"></div></div>
+          <span id="topStaVal" class="font-mono" style="color:#cbd5e1;font-weight:800;width:24px;text-align:right;">100</span>
+        </div>
+        <span id="topGenChip" class="font-mono" style="color:#fde047;font-weight:900;">Gen-1</span>
+      </div>
+    </header>
+
+    <!-- ================================================================== -->
+    <!-- ZONE 2: 中央像素大舞台 (~48% 高度)                                  -->
+    <!-- ================================================================== -->
+    <section class="zone-stage">
+      <div id="stageViewport" class="stage-viewport">
+        <canvas id="stageCanvas"></canvas>
+
+        <!-- 暗牌碰撞揭示層 & Cut-In 層 -->
+        <div id="clashLayer" class="clash-layer hidden"></div>
+        <div id="cutinLayer" style="position:absolute;inset:0;z-index:32;pointer-events:none;overflow:hidden;"></div>
+
+        <!-- ===== HUD A：養成與編隊預覽 ===== -->
+        <div id="hudRaise" class="stage-hud">
+          <!-- 即時基因偏移預兆 (Gene Drift Omen) -->
+          <div id="omenBar" class="omen-bar">
+            <span id="omenText" style="color:#a5f3fc;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📡 進化預兆：火牙幼獸（猛攻系）</span>
+            <span id="omenSub" class="badge b-s0 font-mono">潛力 0</span>
+          </div>
+
+          <div class="stage-footer-bar">
+            <span id="stageSpeech" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              🥚 白手起家開始！完成 4 回合培育破殼進化，攻略 5 層試煉塔！
+            </span>
+          </div>
+        </div>
+
+        <!-- ===== HUD B：戰鬥舞台 HUD ===== -->
+        <div id="hudBattle" class="stage-hud hidden">
+          <div>
+            <div class="b-hud-grid">
+              <div class="b-card" style="border-color:rgba(56,189,248,0.55);">
+                <div class="b-card-head">
+                  <span id="bPName" style="color:#a5f3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">我方</span>
+                  <span id="bPHpTxt" class="font-mono" style="color:#67e8f9;flex-shrink:0;">100/100</span>
+                </div>
+                <div class="b-hp-bar"><div id="bPHpBar" class="micro-fill" style="width:100%;background:linear-gradient(90deg,#10b981,#22d3ee);"></div></div>
+                <div class="b-sub-row">
+                  <span id="bPRageTxt" class="font-mono" style="color:#fde047;font-weight:900;">🔥怒 25%</span>
+                  <span id="bPStatusTxt" style="color:#7dd3fc;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                </div>
+              </div>
+
+              <div class="b-card" style="border-color:rgba(251,113,133,0.6);">
+                <div class="b-card-head">
+                  <span id="bEName" style="color:#fecdd3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">敵方</span>
+                  <span id="bEHpTxt" class="font-mono" style="color:#fda4af;flex-shrink:0;">100/100</span>
+                </div>
+                <div class="b-hp-bar"><div id="bEHpBar" class="micro-fill" style="width:100%;background:linear-gradient(90deg,#e11d48,#f97316);"></div></div>
+                <div class="b-sub-row">
+                  <div id="bEBreakPips" class="break-pips" title="破防條"></div>
+                  <span id="bEStatusTxt" style="color:#fda4af;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="enemy-intel-bar">
+              <div id="bEIntelEss" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;"></div>
+              <div id="bETendency" style="color:#fde68a;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">傾向：均衡</div>
+            </div>
+          </div>
+
+          <div class="stage-footer-bar">
+            <span id="bTicker" style="flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              觀察明牌精髓與傾向，押下你的暗牌！
+            </span>
+          </div>
+        </div>
+
+        <!-- ===== 原地覆蓋 C：力量/速度蓄力時機條小遊戲 ===== -->
+        <div id="mgChargeOverlay" class="in-stage-modal hidden" style="border-color:#f97316;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="mgChargeTitle" class="font-pixel" style="font-size:12.5px;font-weight:900;color:#fdba74;">🔥 蓄力猛擊特訓</span>
+            <span id="mgChargeRound" class="badge b-s2 font-mono">1 / 3</span>
+          </div>
+          <div style="text-align:center;">
+            <div id="mgChargeJudge" class="font-pixel" style="height:22px;font-size:15px;font-weight:900;color:#fde047;"></div>
+            <div id="mgChargeHint" style="font-size:10px;color:#cbd5e1;margin-bottom:6px;">瞄準中央金色區按下「⚡ 命中！」</div>
+            <div class="timing-track">
+              <div class="t-good"></div>
+              <div class="t-perf"></div>
+              <div id="mgChargeCur" class="t-cur" style="left:6%;"></div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
+            <span id="mgChargeScore" class="font-mono" style="color:#fde047;font-weight:800;">PERFECT: 0</span>
+            <span>空白鍵 / 點擊大鍵</span>
+          </div>
+        </div>
+
+        <!-- ===== 原地覆蓋 D：耐力落石格擋小遊戲 ===== -->
+        <div id="mgRockOverlay" class="in-stage-modal hidden" style="border-color:#38bdf8;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="font-pixel" style="font-size:12.5px;font-weight:900;color:#7dd3fc;">🛡️ 落石格擋特訓</span>
+            <span id="mgRockWave" class="badge b-s1 font-mono">1 / 3</span>
+          </div>
+          <div style="text-align:center;">
+            <div id="mgRockJudge" class="font-pixel" style="height:20px;font-size:14px;font-weight:900;color:#67e8f9;margin-bottom:4px;"></div>
+            <div class="rock-lane">
+              <div class="rock-parry-zone">格擋區</div>
+              <div id="mgRockObj" class="rock-obj" style="left:96%;">🪨</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
+            <span id="mgRockScore" class="font-mono" style="color:#67e8f9;font-weight:800;">完美彈反: 0</span>
+            <span id="mgRockTip">落石飛進藍區時按格擋！</span>
+          </div>
+        </div>
+
+        <!-- ===== 原地覆蓋 E：二選一區域探險 ===== -->
+        <div id="evOverlay" class="in-stage-modal hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="evTag" class="badge b-s1">🧭 區域探險</span>
+            <button id="btnEvClose" type="button" class="pill-btn" style="height:22px;">✕</button>
+          </div>
+          <div>
+            <div id="evTitle" class="font-pixel" style="font-size:13px;font-weight:900;color:#fff;margin-bottom:4px;"></div>
+            <p id="evDesc" style="font-size:10px;color:#cbd5e1;line-height:1.4;background:rgba(5,10,20,0.72);padding:6px;border-radius:8px;border:1px solid #334155;"></p>
+          </div>
+          <div id="evChoices" style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+
+        <!-- 舞台底緣：4 軸基因微條 -->
+        <div id="geneStrip" class="gene-strip">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:8.5px;font-weight:800;"><span style="color:#fdba74;">🔥力</span><span id="gStr" class="font-mono">35</span></div>
+            <div class="micro-track" style="height:4px;margin-top:2px;"><div id="gStrBar" class="micro-fill" style="width:35%;background:#fb923c;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:8.5px;font-weight:800;"><span style="color:#7dd3fc;">🛡️耐</span><span id="gVit" class="font-mono">35</span></div>
+            <div class="micro-track" style="height:4px;margin-top:2px;"><div id="gVitBar" class="micro-fill" style="width:35%;background:#38bdf8;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:8.5px;font-weight:800;"><span style="color:#facc15;">⚡敏</span><span id="gSpd" class="font-mono">35</span></div>
+            <div class="micro-track" style="height:4px;margin-top:2px;"><div id="gSpdBar" class="micro-fill" style="width:35%;background:#facc15;"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:8.5px;font-weight:800;"><span style="color:#f5d0fe;">💛紀</span><span id="gDsc" class="font-mono">50</span></div>
+            <div class="micro-track" style="height:4px;margin-top:2px;"><div id="gDscBar" class="micro-fill" style="width:50%;background:#e879f9;"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- ZONE 3: 底部大拇指操控區 (~42% 高度 + 固定 3 分頁導覽列)            -->
+    <!-- ================================================================== -->
+    <section class="zone-bottom">
+      <div class="ctrl-workspace">
+
+        <!-- ==================== 分頁 1：🌱 養成 ==================== -->
+        <div id="tabRaise" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+          <div id="raiseNormalCtrl" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+            <div class="grid-2x2">
+              <button id="btnTrainCharge" type="button" class="btn btn-strike thumb-btn">
+                <div class="thumb-top"><span>🔥 力量/迅捷</span><span class="cost-tag font-mono">-1AP -22體</span></div>
+                <div class="thumb-sub">蓄力時機條・衝刺猛攻/迅捷系</div>
+              </button>
+              <button id="btnTrainRock" type="button" class="btn btn-counter thumb-btn">
+                <div class="thumb-top"><span>🛡️ 耐力格擋</span><span class="cost-tag font-mono">-1AP -22體</span></div>
+                <div class="thumb-sub">落石反應彈反・衝刺重裝系</div>
+              </button>
+              <button id="btnFeed" type="button" class="btn btn-emerald thumb-btn">
+                <div class="thumb-top"><span>🍖 策略餵食</span><span class="cost-tag font-mono">-1AP 回體</span></div>
+                <div class="thumb-sub">3種飼料調基因・解除疲勞</div>
+              </button>
+              <button id="btnExplore" type="button" class="btn btn-break thumb-btn">
+                <div class="thumb-top"><span>🧭 區域探險</span><span class="cost-tag font-mono">-1AP -12體</span></div>
+                <div class="thumb-sub">二選一抉擇・機率尋精髓/潛力</div>
+              </button>
+            </div>
+            <button id="btnEvolve" type="button" class="btn btn-gold" style="width:100%;height:42px;font-size:12.5px;flex-shrink:0;">
+              <span>⚡</span><span id="btnEvolveTxt">完成剩餘 4 回合培育即可破殼進化</span>
+            </button>
+          </div>
+
+          <!-- 小遊戲共用大按鈕 -->
+          <div id="raiseMgCtrl" class="hidden" style="display:flex;flex-direction:column;gap:6px;flex:1;justify-content:center;">
+            <button id="btnMgAction" type="button" class="btn btn-gold" style="width:100%;flex:1;min-height:86px;font-size:20px;font-weight:900;">
+              ⚡ 命中！(空白鍵)
+            </button>
+            <button id="btnMgQuit" type="button" class="pill-btn" style="align-self:flex-end;">中止特訓</button>
+          </div>
+        </div>
+
+        <!-- ==================== 分頁 2：⚔️ 試煉與PvP ==================== -->
+        <div id="tabBattle" class="hidden" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+          <div id="battleLobby" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+            <div class="mode-switch">
+              <button id="btnModeTower" type="button" class="mode-pill active">🗼 5 層試煉塔</button>
+              <button id="btnModePvP" type="button" class="mode-pill">🏆 PvP ＆ 好友踢館</button>
+            </div>
+            <div id="matchList" style="display:flex;flex-direction:column;gap:5px;flex:1;overflow-y:auto;"></div>
+          </div>
+
+          <div id="battleCombat" class="hidden" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+            <div class="battle-top-strip">
+              <button id="btnSwap0" type="button" class="tagin-btn">空位</button>
+              <button id="btnSwap1" type="button" class="tagin-btn">空位</button>
+              <button id="btnArmUlt" type="button" class="ult-btn">🔥 奧義 25%</button>
+            </div>
+            <div class="cards-3-grid">
+              <button id="cardStrike" type="button" class="btn btn-strike mind-card">
+                <span style="font-size:13px;font-weight:900;">🔥 猛攻</span>
+                <span style="font-size:9px;opacity:0.9;">克制 💥 破防</span>
+                <span id="tagStrike" class="mind-tag">標準直傷</span>
+              </button>
+              <button id="cardCounter" type="button" class="btn btn-counter mind-card">
+                <span style="font-size:13px;font-weight:900;">🛡️ 反制</span>
+                <span style="font-size:9px;opacity:0.9;">克制 🔥 猛攻</span>
+                <span id="tagCounter" class="mind-tag">減傷反擊</span>
+              </button>
+              <button id="cardBreak" type="button" class="btn btn-break mind-card">
+                <span style="font-size:13px;font-weight:900;">💥 破防</span>
+                <span style="font-size:9px;opacity:0.9;">克制 🛡️ 反制</span>
+                <span id="tagBreak" class="mind-tag">碎甲破盾</span>
+              </button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px;">
+              <div style="display:flex;align-items:center;gap:4px;">
+                <span style="color:#94a3b8;font-weight:800;">⚙️ 戰術:</span>
+                <button id="btnAutoGear" type="button" class="pill-btn" style="height:24px;color:#67e8f9;border-color:#38bdf8;">🎮 手動讀心</button>
+              </div>
+              <button id="btnRetreat" type="button" class="pill-btn" style="height:24px;color:#fda4af;">撤退</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== 分頁 3：🧬 編隊與覺醒 ==================== -->
+        <div id="tabSquad" class="hidden" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+          <div class="mode-switch">
+            <button id="btnSubSquad" type="button" class="mode-pill active">👥 3 寵小隊編組</button>
+            <button id="btnSubAwaken" type="button" class="mode-pill">✨ 3 階究極覺醒</button>
+          </div>
+
+          <div id="subSquadPanel" style="display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;">
+            <div id="activeSquadGrid" class="squad-slot-grid"></div>
+            <div style="font-size:9.5px;color:#94a3b8;display:flex;justify-content:space-between;">
+              <span>點擊小隊卡可配裝精髓，下方名冊可切換出戰</span>
+              <span id="rosterCountTxt" class="font-mono" style="color:#67e8f9;">名冊 0 隻</span>
+            </div>
+            <div id="rosterList" style="display:flex;flex-direction:column;gap:4px;flex:1;overflow-y:auto;"></div>
+          </div>
+
+          <div id="subAwakenPanel" class="hidden" style="display:flex;flex-direction:column;gap:5px;flex:1;justify-content:space-between;">
+            <div id="awakenLockedBox" style="background:var(--panel-bg);border:1px solid #475569;border-radius:11px;padding:12px;text-align:center;flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;">
+              <div style="font-size:22px;">🔒</div>
+              <div class="font-pixel" style="font-size:12.5px;color:#fde68a;font-weight:900;">需擊敗試煉塔第 5 層奪取【創世火種】</div>
+              <div style="font-size:10px;color:#94a3b8;line-height:1.4;">通關 5 層深淵炎魔後即可解鎖第 3 階 AI 究極體覺醒，熔煉雙精髓引爆 8 大神話共鳴！</div>
+            </div>
+            <div id="awakenForgeBox" class="hidden" style="display:flex;flex-direction:column;gap:5px;flex:1;justify-content:space-between;">
+              <div style="background:var(--panel-bg);border:1px solid rgba(232,121,249,0.55);border-radius:11px;padding:7px;display:flex;flex-direction:column;gap:5px;">
+                <select id="selAwkPet" class="select-box"></select>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+                  <select id="selAwkE1" class="select-box"></select>
+                  <select id="selAwkE2" class="select-box"></select>
+                </div>
+                <div id="awkPreview" style="background:var(--sub-bg);border:1px solid rgba(253,224,71,0.4);border-radius:8px;padding:5px 7px;font-size:9.5px;line-height:1.35;"></div>
+              </div>
+              <button id="btnDoAwaken" type="button" class="btn btn-cosmic" style="width:100%;height:42px;font-size:12.5px;">
+                ✨ 消耗創世火種・覺醒 3 階 AI 究極體！
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 固定 3 格導覽列 -->
+      <nav class="bottom-nav">
+        <button id="navRaise" type="button" class="nav-btn active" data-tab="raise">🌱 養成</button>
+        <button id="navBattle" type="button" class="nav-btn" data-tab="battle">⚔️ 試煉與PvP</button>
+        <button id="navSquad" type="button" class="nav-btn" data-tab="squad">🧬 編隊與覺醒</button>
+      </nav>
+    </section>
+  </div>
+
+  <!-- ==================== 抽屜 1：🎒 精髓背包 ==================== -->
+  <div id="drawerBag" class="drawer-backdrop hidden">
+    <div class="drawer-sheet" style="border-top-color:#fbbf24;">
+      <div class="drawer-handle"></div>
+      <div class="drawer-head">
+        <div>
+          <div class="font-pixel" style="font-size:14px;font-weight:900;color:#fde047;">🎒 精髓背包與即時鑲嵌</div>
+          <div id="bagSlotHint" style="font-size:10px;color:#94a3b8;">1明牌 + 1暗牌（通關試煉塔第 1 層解鎖第 2 格精髓槽）</div>
+        </div>
+        <button type="button" class="pill-btn" data-close="drawerBag">✕</button>
+      </div>
+      <select id="bagPetSelect" class="select-box"></select>
+      <div id="bagEquippedSlots" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;"></div>
+      <div id="bagList" class="drawer-scroll"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 抽屜 2：📖 圖鑑與 1→4→12 進化樹 ==================== -->
+  <div id="drawerCodex" class="drawer-backdrop hidden">
+    <div class="drawer-sheet" style="border-top-color:#c084fc;">
+      <div class="drawer-handle"></div>
+      <div class="drawer-head">
+        <div class="font-pixel" style="font-size:14px;font-weight:900;color:#e9d5ff;">📖 進化樹與 8 大神話共鳴圖鑑</div>
+        <button type="button" class="pill-btn" data-close="drawerCodex">✕</button>
+      </div>
+      <div class="mode-switch">
+        <button id="btnCodexTree" type="button" class="mode-pill active">🌳 1→4→12 進化樹</button>
+        <button id="btnCodexRes" type="button" class="mode-pill">✨ 8 大隱藏共鳴</button>
+      </div>
+      <div id="codexBody" class="drawer-scroll"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 抽屜 3：⚙️ 存檔、好友對戰碼與設定 ==================== -->
+  <div id="drawerSettings" class="drawer-backdrop hidden">
+    <div class="drawer-sheet" style="border-top-color:#38bdf8;">
+      <div class="drawer-handle"></div>
+      <div class="drawer-head">
+        <div class="font-pixel" style="font-size:14px;font-weight:900;color:#67e8f9;">⚙️ 存檔・好友對戰碼・設定</div>
+        <button type="button" class="pill-btn" data-close="drawerSettings">✕</button>
+      </div>
+      <div class="drawer-scroll">
+        <!-- 好友戰隊挑戰碼 (LINE 互傳踢館) -->
+        <div class="slot-card" style="flex-direction:column;align-items:stretch;gap:6px;border-color:rgba(253,224,71,0.5);">
+          <div style="font-size:11.5px;font-weight:900;color:#fde047;">⚔️ 好友戰隊挑戰碼（貼到 LINE 互相踢館！）</div>
+          <div style="display:flex;gap:5px;align-items:center;">
+            <span style="font-size:10px;color:#94a3b8;white-space:nowrap;">防守AI傾向:</span>
+            <select id="selDefenseAi" class="select-box" style="flex:1;">
+              <option value="balanced">均衡讀心</option>
+              <option value="aggro">侵略強攻</option>
+              <option value="guard">穩健反制</option>
+            </select>
+            <button id="btnExportFriend" type="button" class="btn btn-gold" style="height:30px;padding:0 9px;font-size:10px;flex-shrink:0;">📤 匯出挑戰碼</button>
+          </div>
+          <textarea id="txtFriendCode" class="code-area" placeholder="按「匯出挑戰碼」複製給朋友，或貼上朋友的挑戰碼點下方踢館！"></textarea>
+          <button id="btnImportFriend" type="button" class="btn btn-strike" style="height:34px;font-size:11.5px;">📥 匯入朋友戰隊・立刻開戰踢館！</button>
+        </div>
+
+        <!-- 完整存檔匯出/匯入 -->
+        <div class="slot-card" style="flex-direction:column;align-items:stretch;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:900;color:#a5f3fc;">💾 完整進度自動存檔 (localStorage)</span>
+            <button id="btnMuteToggle" type="button" class="pill-btn">🔊 音效：開</button>
+          </div>
+          <textarea id="txtSaveCode" class="code-area" placeholder="可匯出完整存檔碼備份，或貼上存檔碼還原進度"></textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <button id="btnExportSave" type="button" class="btn btn-counter" style="height:32px;font-size:10.5px;">📤 匯出存檔碼</button>
+            <button id="btnImportSave" type="button" class="btn btn-emerald" style="height:32px;font-size:10.5px;">📥 匯入存檔碼</button>
+          </div>
+        </div>
+
+        <!-- 測試員加速模式 & 重置存檔 -->
+        <div class="slot-card" style="flex-direction:column;align-items:stretch;gap:6px;border-color:rgba(192,132,252,0.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:900;color:#e9d5ff;">🧪 測試員加速模式（可選）</span>
+            <button id="btnTesterBoost" type="button" class="btn btn-cosmic" style="height:28px;padding:0 10px;font-size:10px;">⚡ 一鍵解鎖測試資源</button>
+          </div>
+          <div style="font-size:9.5px;color:#94a3b8;">正常遊玩請忽略。點擊將贈送全套精髓×2、創世火種並解鎖全槽位以便快速驗收。</div>
+          <button id="btnResetSave" type="button" class="btn" style="height:32px;font-size:10.5px;color:#fda4af;border-color:#7f1d1d;">🗑️ 重置所有存檔（白手起家重來）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 抽屜 4：🍖 策略餵食 ==================== -->
+  <div id="drawerFeed" class="drawer-backdrop hidden">
+    <div class="drawer-sheet" style="border-top-color:#34d399;">
+      <div class="drawer-handle"></div>
+      <div class="drawer-head">
+        <div class="font-pixel" style="font-size:14px;font-weight:900;color:#6ee7b7;">🍖 策略餵食（-1 AP・回體與基因偏向）</div>
+        <button type="button" class="pill-btn" data-close="drawerFeed">✕</button>
+      </div>
+      <div id="feedList" class="drawer-scroll"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 抽屜 5：🏆 戰後 MVP 結算與覆盤 ==================== -->
+  <div id="drawerMvp" class="drawer-backdrop hidden">
+    <div class="drawer-sheet" style="border-top-color:#fde047;">
+      <div class="drawer-handle"></div>
+      <div class="drawer-head">
+        <div id="mvpTitle" class="font-pixel" style="font-size:15.5px;font-weight:900;color:#fde047;">🏆 勝利！MVP 戰報</div>
+        <button type="button" class="pill-btn" data-close="drawerMvp">✕</button>
+      </div>
+      <div id="mvpSubtitle" style="font-size:10.5px;color:#cbd5e1;"></div>
+      <div id="mvpBars" style="background:var(--sub-bg);border:1px solid #334155;border-radius:11px;padding:9px;display:flex;flex-direction:column;gap:6px;"></div>
+      <div id="mvpLootBox" style="background:rgba(30,41,59,0.78);border:1px solid rgba(253,224,71,0.45);border-radius:10px;padding:8px;font-size:10.5px;line-height:1.45;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+        <button id="btnMvpRematch" type="button" class="btn btn-strike" style="height:38px;font-size:12px;">🔥 再戰一場</button>
+        <button id="btnMvpReturn" type="button" class="btn btn-emerald" style="height:38px;font-size:12px;">📋 返回大廳</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast-bar hidden"></div>
+
+  <script>
+    /*************************************************************************
+     * 1. Web Audio API 8-bit 音效引擎 (純原生，無外部音檔)
+     *************************************************************************/
+    class Sound8Bit {
+      constructor() { this.ctx = null; this.on = true; }
+      ready() {
+        if (!this.on) return null;
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          return this.ctx;
+        } catch { return null; }
+      }
+      t(freq, dur, type = "square", vol = 0.06, delay = 0, endFreq = null) {
+        const ctx = this.ready(); if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + dur);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      }
+      n(dur = 0.1, vol = 0.08, delay = 0) {
+        const ctx = this.ready(); if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const len = Math.floor(ctx.sampleRate * dur);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        const s = ctx.createBufferSource(); s.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        s.connect(g); g.connect(ctx.destination); s.start(now);
+      }
+      tap()       { this.t(520, 0.045, "square", 0.045); }
+      good()      { this.t(440, 0.06, "square", 0.06, 0); this.t(660, 0.09, "square", 0.06, 0.06); }
+      perfect()   { this.t(659, 0.06, "square", 0.07, 0); this.t(880, 0.07, "square", 0.07, 0.06); this.t(1318, 0.16, "square", 0.08, 0.12); }
+      miss()      { this.t(185, 0.14, "sawtooth", 0.07, 0, 95); }
+      clashWin()  { this.n(0.11, 0.1); this.t(587, 0.07, "square", 0.07, 0.03); this.t(1174, 0.14, "square", 0.08, 0.1); }
+      clashLose() { this.n(0.12, 0.1); this.t(220, 0.13, "sawtooth", 0.08, 0, 75); }
+      clashTie()  { this.t(440, 0.08, "triangle", 0.08, 0); this.t(440, 0.08, "triangle", 0.08, 0.09); }
+      reveal()    { this.t(330, 0.07, "sawtooth", 0.08, 0); this.t(622, 0.08, "sawtooth", 0.08, 0.07); this.t(932, 0.22, "square", 0.09, 0.15); }
+      tagin()     { this.t(392, 0.06, "triangle", 0.09, 0); this.t(587, 0.07, "triangle", 0.09, 0.05); this.t(880, 0.13, "triangle", 0.09, 0.11); }
+      breakSfx()  { this.n(0.18, 0.13); this.t(980, 0.12, "square", 0.08, 0, 140); }
+      resonance() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.t(f, 0.08, "square", 0.075, i * 0.048)); }
+      win()       { [[523,0.08,0],[659,0.08,0.09],[784,0.1,0.18],[1046,0.28,0.29]].forEach(([f,d,t]) => this.t(f,d,"square",0.075,t)); }
+      lose()      { [[392,0.12,0],[349,0.12,0.13],[311,0.15,0.26],[261,0.28,0.42]].forEach(([f,d,t]) => this.t(f,d,"triangle",0.085,t)); }
+    }
+    const sfx = new Sound8Bit();
+
+    /*************************************************************************
+     * 2. 程式化像素精靈庫 (涵蓋 1→4→12 物種與 5 層 Boss)
+     *************************************************************************/
+    const BASE_SHAPES = {
+      egg: [
+        "................","....KK....KK....","...K11K..K11K...","...K22KKKK22K...",
+        "..K21K3333K12K..","..K22K3WW3K22K..","..K22K3333K22K..","..K22K2222K22K..",
+        "..K2KW2K2KW22K..","..K4KK22KK42DK..","..K222222222DK..",".K21K2DDDDK2KDK.",
+        ".KK.K2DDDDK..KK.","....KDDDDDK.....","....K22K22K.....","....KKK.KKK....."
+      ],
+      beast: [
+        "....K..KK..K....","...K11K11K11K...","..K1221111221K..",".K12K222222K21K.",
+        ".K1222WKKW2221K.","..K1222222221K..","..K122DWW2221K..","...K11222211K.K1",
+        "...KK222222KKK12","..K22D2222D22K1.","..K2222222222K..","..K22D2222D22K..",
+        "..K2DK....K2DK..","..K22K....K22K..","..K33K....K33K..","..KKKK....KKKK.."
+      ],
+      armor: [
+        ".......KK.......","......K33K......","...KK.K3DK.KK...","..K33KK22KK3DK..",
+        "..K3DK2112K22K..","...KK2112211KK..","..K2221DD12222K.",".KK22122221222K.",
+        "K444KDDDDDDDDDDK","K4W4K2221222122K","K444KDDDDDDDDDDK",".KKKK44K444K44KK",
+        "..K33K.K44K.K33K","..K3DK.KDDK.K3DK","..K44K.KKKK.K44K","..KKKK......KKKK"
+      ],
+      swift: [
+        "..KK....KK......",".K2K...K2K......",".K21KKK21K...K3.","K211111112K.K33K",
+        "K21WKW11113K313K","K2111111113331K.","K2133K33111123K.",".KKDDDDD111112K.",
+        "...K2111111112K.","..K21111111112KK","..K211DKKKK211K.","..K21K......K21K",
+        ".K33K........K33","..KK..........KK","................","................"
+      ],
+      bird: [
+        "....3..KK..3....",".3.K2KK11K2K.3..","K3K242K22K242K3K","K2K241K12K142K2K",
+        "KK1212K22K2121KK","KK3212K1WK2123KK",".K2K22K1WW1K22K.","..K2KKK1111KK2K.",
+        "...KK..K11K..KK.","...3...K22K...3.",".....K21K21K....","....K13K..K31K..",
+        "...K1K.K33K.K1K.","...3...K11K...3.","........33......","................"
+      ],
+      boss: [
+        "...KK......KK...","..K13K....K13K..","..KDDKKKKKKDDK..",".KD44DDDDDD44DK.",
+        ".KD4DDWKKWWDD4DK","KD41DDDDDDDD14DK","KD441DD3113DD4DK","KD44DDD3WW3DD4DK",
+        "KD41DD13WW31D4DK","KDD4DDDD33DDDDDK",".KKDD4DDDDDD4DKK","K11K.KD4D11D4DK1",
+        "K33K.KD44DD44DK3","K11K..KDDKKDDK.K",".KK...KD4K.K4DK.","......KDDK.KDDK."
+      ]
+    };
+
+    const spriteCache = new Map();
+
+    function shiftHexHue(hex, deg) {
+      if (!deg) return hex;
+      const num = parseInt(hex.slice(1), 16);
+      let r = ((num >> 16) & 255) / 255, g = ((num >> 8) & 255) / 255, b = (num & 255) / 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      let h = 0, s = max === 0 ? 0 : d / max, v = max;
+      if (d !== 0) {
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) h = ((b - r) / d + 2) / 6;
+        else h = ((r - g) / d + 4) / 6;
+      }
+      if (s < 0.15 || v < 0.15) return hex;
+      h = (h + deg / 360) % 1; if (h < 0) h += 1;
+      s = Math.min(1, s * 1.15);
+      const i = Math.floor(h * 6), f = h * 6 - i;
+      const p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+      let rr, gg, bb;
+      switch (i % 6) {
+        case 0: rr=v; gg=t; bb=p; break; case 1: rr=q; gg=v; bb=p; break;
+        case 2: rr=p; gg=v; bb=t; break; case 3: rr=p; gg=q; bb=v; break;
+        case 4: rr=t; gg=p; bb=v; break; default: rr=v; gg=p; bb=q; break;
+      }
+      return `rgb(${Math.round(rr*255)},${Math.round(gg*255)},${Math.round(bb*255)})`;
+    }
+
+    function getSpriteCanvas(shape, pal, hueShift = 0) {
+      const key = `${shape}_${pal.join(",")}_${hueShift}`;
+      if (spriteCache.has(key)) return spriteCache.get(key);
+      const grid = BASE_SHAPES[shape] || BASE_SHAPES.egg;
+      const map = { K: "#0f172a", W: "#ffffff", D: pal[4] || "#1e293b", "1": pal[0], "2": pal[1], "3": pal[2], "4": pal[3] };
+      const c = document.createElement("canvas");
+      c.width = 16; c.height = 16;
+      const ctx = c.getContext("2d");
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const ch = grid[y][x];
+          if (ch !== "." && map[ch]) {
+            ctx.fillStyle = hueShift ? shiftHexHue(map[ch], hueShift) : map[ch];
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      spriteCache.set(key, c);
+      return c;
+    }
+
+    /*************************************************************************
+     * 3. 1 → 4 → 12 跨軸進化樹定義 (每個 2 階種皆有獨立換手援護技)
+     *************************************************************************/
+    const SPECIES = {
+      // Stage 0
+      starter: { id:"starter", stage:0, name:"初始微光幼體", shape:"egg", pal:["#a7f3d0","#34d399","#67e8f9","#fb7185","#059669"], card:"strike", base:{hp:60,atk:12,def:10,spd:12}, assist:{id:"spark",name:"微光鼓舞",desc:"登場怒氣+20%"} },
+
+      // Stage 1 (4 大原型)
+      s1_fire: { id:"s1_fire", stage:1, name:"火牙幼獸", shape:"beast", pal:["#fde047","#fb923c","#f97316","#dc2626","#9a3412"], card:"strike",  base:{hp:84,atk:21,def:12,spd:16}, assist:{id:"roar",name:"烈牙咆哮",desc:"下擊攻+25%"} },
+      s1_rock: { id:"s1_rock", stage:1, name:"岩殼幼獸", shape:"armor", pal:["#cbd5e1","#927355","#38bdf8","#64748b","#334155"], card:"counter", base:{hp:104,atk:14,def:22,spd:10}, assist:{id:"shell",name:"岩甲護盾",desc:"展開20%護盾"} },
+      s1_bolt: { id:"s1_bolt", stage:1, name:"雷影幼獸", shape:"swift", pal:["#fde047","#38bdf8","#facc15","#64748b","#1e3a8a"], card:"break",   base:{hp:80,atk:19,def:12,spd:23}, assist:{id:"dash",name:"雷影先攻",desc:"速度+5＆削1破防"} },
+      s1_star: { id:"s1_star", stage:1, name:"星火幼獸", shape:"bird",  pal:["#fde047","#e879f9","#fb923c","#c084fc","#581c87"], card:"break",   base:{hp:82,atk:20,def:13,spd:20}, assist:{id:"ember",name:"星火引燃",desc:"掛敵1層灼燒"} },
+
+      // Stage 2 (12 種跨軸成熟體)
+      lion_king:    { id:"lion_king",    stage:2, parent:"s1_fire", name:"熾冠獅王",   shape:"beast", pal:["#fde047","#ef4444","#fbbf24","#f97316","#7f1d1d"], card:"strike",  cond:"火牙＋高力高紀律", base:{hp:128,atk:32,def:17,spd:20}, assist:{id:"king_roar", name:"王者咆哮", desc:"登場攻+35%＆怒+20%"} },
+      blood_wolf:   { id:"blood_wolf",   stage:2, parent:"s1_fire", name:"狂血裂狼",   shape:"swift", pal:["#fb7185","#be123c","#fde047","#4c0519","#881337"], card:"strike",  cond:"火牙＋低紀律/逆境", base:{hp:118,atk:35,def:13,spd:24}, assist:{id:"blood_rip", name:"嗜血撕裂", desc:"進場直傷破甲＋吸血"} },
+      flame_knight: { id:"flame_knight", stage:2, parent:"s1_fire", name:"聖鎧熾獅",   shape:"armor", pal:["#fef08a","#ea580c","#38bdf8","#fbbf24","#7c2d12"], card:"counter", cond:"火牙＋力耐均衡",   base:{hp:144,atk:26,def:25,spd:16}, assist:{id:"holy_wall", name:"聖焰壁壘", desc:"展開22%護盾＋掛灼燒"} },
+
+      iron_turtle:  { id:"iron_turtle",  stage:2, parent:"s1_rock", name:"玄岩重甲龜", shape:"armor", pal:["#cbd5e1","#785a40","#38bdf8","#64748b","#1e293b"], card:"counter", cond:"岩殼＋高耐力",     base:{hp:166,atk:20,def:34,spd:11}, assist:{id:"iron_fort", name:"玄岩壁壘", desc:"28%護盾＆削1破防"} },
+      thorn_golem:  { id:"thorn_golem",  stage:2, parent:"s1_rock", name:"荊棘礦魔",   shape:"boss",  pal:["#34d399","#475569","#a3e635","#1e293b","#064e3b"], card:"counter", cond:"岩殼＋低紀律/礦鹽", base:{hp:156,atk:22,def:30,spd:12}, assist:{id:"thorn_in",  name:"毒刺反甲", desc:"進場掛2層劇毒＋護盾"} },
+      quake_rhino:  { id:"quake_rhino",  stage:2, parent:"s1_rock", name:"震地鋼犀",   shape:"beast", pal:["#94a3b8","#64748b","#38bdf8","#cbd5e1","#1e293b"], card:"break",   cond:"岩殼＋耐力兼力量", base:{hp:152,atk:28,def:28,spd:13}, assist:{id:"quake_brk", name:"碎甲衝撞", desc:"進場直接削2格破防！"} },
+
+      volt_panther: { id:"volt_panther", stage:2, parent:"s1_bolt", name:"雷穹獵豹",   shape:"swift", pal:["#fef08a","#eab308","#38bdf8","#1e293b","#713f12"], card:"strike",  cond:"雷影＋高敏高力",   base:{hp:116,atk:31,def:15,spd:31}, assist:{id:"volt_zap",  name:"疾雷先攻", desc:"必中雷擊＋自身SPD+6"} },
+      wind_hawk:    { id:"wind_hawk",    stage:2, parent:"s1_bolt", name:"疾風影隼",   shape:"bird",  pal:["#67e8f9","#0284c7","#e0f2fe","#38bdf8","#0c4a6e"], card:"break",   cond:"雷影＋高敏高紀律", base:{hp:114,atk:28,def:16,spd:33}, assist:{id:"recon_eye", name:"鷹眼照妖", desc:"揭露敵方暗牌＆怒+25%"} },
+      venom_mantis: { id:"venom_mantis", stage:2, parent:"s1_bolt", name:"蝕牙螳螂",   shape:"swift", pal:["#a3e635","#16a34a","#facc15","#065f46","#14532d"], card:"break",   cond:"雷影＋低紀律/逆境", base:{hp:112,atk:32,def:14,spd:29}, assist:{id:"venom_cut", name:"劇毒突襲", desc:"疊2層劇毒＋降敵攻"} },
+
+      ember_phoenix:{ id:"ember_phoenix",stage:2, parent:"s1_star", name:"絕境餘燼鳳", shape:"bird",  pal:["#fde047","#ef4444","#f97316","#27272a","#7f1d1d"], card:"break",   cond:"星火＋高紀律低力", base:{hp:122,atk:31,def:18,spd:26}, assist:{id:"ash_fan",   name:"餘燼扇風", desc:"進場疊1灼燒＋1劇毒"} },
+      lunar_fox:    { id:"lunar_fox",    stage:2, parent:"s1_star", name:"緋月靈狐",   shape:"beast", pal:["#fda4af","#f43f5e","#fef08a","#e879f9","#881337"], card:"counter", cond:"星火＋星露果偏向", base:{hp:132,atk:26,def:22,spd:24}, assist:{id:"moon_heal", name:"月光治癒", desc:"立即回復22%HP＋清異常"} },
+      void_dragon:  { id:"void_dragon",  stage:2, parent:"s1_star", name:"虛空星龍",   shape:"boss",  pal:["#e879f9","#6366f1","#fde047","#312e81","#1e1b4b"], card:"strike",  cond:"星火＋高潛力≧55",  base:{hp:136,atk:33,def:22,spd:26}, assist:{id:"void_scan", name:"星穹降臨", desc:"揭露敵方暗牌＆怒+30%"} }
+    };
+
+    /*************************************************************************
+     * 4. 精髓體系 (含 SSR 雙面刃禁忌精髓) & 8 大隱藏神話共鳴配方
+     *************************************************************************/
+    const ESSENCES = {
+      fire:    { id:"fire",    name:"熾炎核",   icon:"🔥", rarity:"R",   color:"#fb923c", card:"strike",  desc:"綁定【猛攻】：命中掛灼燒(6%MaxHP/回)且無視25%防。" },
+      iron:    { id:"iron",    name:"鐵壁盾",   icon:"🛡️", rarity:"R",   color:"#38bdf8", card:"counter", desc:"綁定【反制】：反制開18%護盾，猜贏反擊傷+35%。" },
+      thunder: { id:"thunder", name:"雷穹環",   icon:"⚡", rarity:"SR",  color:"#facc15", card:"strike",  desc:"綁定【猛攻】：SPD+7，猛攻猜贏追加45%落雷連擊。" },
+      poison:  { id:"poison",  name:"腐蝕劇毒", icon:"☣️", rarity:"SR",  color:"#34d399", card:"break",   desc:"綁定【破防】：命中掛2層無視裝甲劇毒(5%MaxHP/層)。" },
+      blood:   { id:"blood",   name:"血月晶",   icon:"🩸", rarity:"SSR", color:"#f43f5e", card:"break",   desc:"【禁忌】每回自損8%血，但全傷28%吸血且半血增傷40%。" },
+      void:    { id:"void",    name:"虛空悖論", icon:"🌌", rarity:"SSR", color:"#c084fc", card:"counter", desc:"【禁忌】防禦-15%，但致命鎖血1HP回30%血＋反制怒+40%。" }
+    };
+
+    const RESONANCES = [
+      { id:"res_hellblood", pair:["fire","blood"],    card:"strike",  name:"煉獄血祭",     desc:"敵方每回合灼燒扣血 100% 轉為我方治療；敵血<40%時灼燒層數翻倍！" },
+      { id:"res_magstorm",  pair:["iron","thunder"],  card:"counter", name:"磁暴雷盾",     desc:"【反制】猜贏時引爆 3 道連鎖落雷，削 2 格破防條並麻痺敵方！" },
+      { id:"res_alchburst", pair:["poison","fire"],   card:"break",   name:"煉金瘴爆",     desc:"【破防】猜贏或奧義時引爆敵方全部灼燒與劇毒，造成巨額真實核爆！" },
+      { id:"res_executor",  pair:["blood","void"],    card:"break",   name:"死境處刑者",   desc:"血量<35%狂化必暴擊、吸血翻倍，鎖血復活時瞬間滿怒 100%！" },
+      { id:"res_neurofang", pair:["thunder","poison"],card:"strike",  name:"神經麻痺毒牙", desc:"SPD高於敵方時，每次命中偷取 4 點速度並強制疊加 1 層劇毒！" },
+      { id:"res_thornfort", pair:["iron","poison"],   card:"counter", name:"劇毒荊棘堡壘", desc:"【反制】回合反彈 45% 傷害並掛 2 層劇毒，就算猜輸也反傷掛毒！" },
+      { id:"res_supernova", pair:["fire","thunder"],  card:"strike",  name:"等離子超新星", desc:"開局即滿 100% 怒氣且奧義傷害 +55%！（極致先手爆發）" },
+      { id:"res_mirror",    pair:["void","iron"],     card:"counter", name:"時空鏡像",     desc:"【反制】猜贏對手猛攻時 150% 鏡像反射傷害並永久攻擊 +20%！" }
+    ];
+
+    function getResonance(essList) {
+      if (!essList || essList.length < 2) return null;
+      const [a, b] = essList;
+      return RESONANCES.find(r => (r.pair[0] === a && r.pair[1] === b) || (r.pair[0] === b && r.pair[1] === a)) || null;
+    }
+
+    /*************************************************************************
+     * 5. 5 層階梯式解鎖 Boss 試煉塔 & 3 組內建 PvP 競技場對手
+     *************************************************************************/
+    const TOWER_FLOORS = [
+      {
+        floor: 1, id:"t_f1", title:"第 1 層：荒原刃狼", unlockText:"首通解鎖：第 2 精髓槽 ＆ 第 2 出戰位",
+        sub:"【嗜血連擊】偏好猛攻，猜贏反制可快速擊碎破防條！",
+        tip:"💡 覆盤：荒原刃狼極愛出 🔥猛攻！多按 🛡️反制 即可反殺並快速削光破防條暈眩牠！",
+        dropPool: ["fire", "iron"],
+        squad: [{ name:"荒原刃狼", shape:"swift", pal:["#e2e8f0","#334155","#22d3ee","#64748b","#0f172a"], bossType:"wolf", hp:125, atk:21, def:12, spd:20, breakMax:3, essences:["fire","blood"], tendencyText:"偏好 🔥猛攻（嗜血連擊）", weights:{strike:0.56,counter:0.18,break:0.26} }]
+      },
+      {
+        floor: 2, id:"t_f2", title:"第 2 層：古鐵巨像", unlockText:"首通解鎖：第 3 出戰位（完整 3 寵小隊）",
+        sub:"【絕對礦甲】護甲在時直傷減免 75%！用 💥破防 或 🔥☣️真傷拆甲！",
+        tip:"💡 覆盤：古鐵巨像的【絕對礦甲】減傷 75%！請用 💥破防 削碎藍色礦甲，或用 🔥灼燒/☣️劇毒 無視防禦熔穿！",
+        dropPool: ["iron", "fire", "poison"],
+        squad: [{ name:"古鐵巨像", shape:"armor", pal:["#94a3b8","#475569","#38bdf8","#64748b","#1e293b"], bossType:"golem", hp:185, atk:25, def:24, spd:11, breakMax:4, armorActive:true, essences:["iron","poison"], tendencyText:"偏好 🛡️反制（75%礦甲）", weights:{strike:0.20,counter:0.55,break:0.25} }]
+      },
+      {
+        floor: 3, id:"t_f3", title:"第 3 層：腐蝕毒母", unlockText:"首通解鎖：SR 精髓掉落池（⚡雷穹 / ☣️劇毒）",
+        sub:"【劇毒反傷領域】善於破防疊毒與反傷，善用換手清異常或爆發速殺！",
+        tip:"💡 覆盤：腐蝕毒母偏好 💥破防 疊毒！用 🔥猛攻 打斷牠的破防，或換手「緋月靈狐」清除異常！",
+        dropPool: ["poison", "thunder", "fire"],
+        squad: [{ name:"腐蝕毒母", shape:"boss", pal:["#a3e635","#15803d","#c084fc","#14532d","#052e16"], bossType:"venom", hp:220, atk:27, def:19, spd:17, breakMax:4, essences:["poison","iron"], tendencyText:"偏好 💥破防（劇毒反傷）", weights:{strike:0.24,counter:0.26,break:0.50} }]
+      },
+      {
+        floor: 4, id:"t_f4", title:"第 4 層：虛空影魔", unlockText:"首通解鎖：SSR 禁忌精髓池（🩸血月 / 🌌虛空）",
+        sub:"【高速閃避與鏡像】速度極快且會讀你上回合的牌，善用換手照妖揭露暗牌！",
+        tip:"💡 覆盤：虛空影魔會針對你上一回合的出牌反制！不要連續按同一張牌，並利用換手援護打亂節奏！",
+        dropPool: ["void", "blood", "thunder", "poison"],
+        adaptive: true,
+        squad: [{ name:"虛空影魔", shape:"bird", pal:["#e879f9","#4c1d95","#38bdf8","#1e1b4b","#09090b"], bossType:"void", hp:245, atk:31, def:18, spd:28, breakMax:4, essences:["void","thunder"], tendencyText:"會讀你上回招式反制！", weights:{strike:0.35,counter:0.35,break:0.30} }]
+      },
+      {
+        floor: 5, id:"t_f5", title:"第 5 層：深淵炎魔", unlockText:"首通奪取【創世火種】解鎖 3 階 AI 究極覺醒！",
+        sub:"【二階段焚魂領域】半血狂暴蓄力滅世重擊，考驗 3 寵聯攜與暗牌讀心！",
+        tip:"💡 覆盤：深淵炎魔半血蓄力時必出 🔥猛攻！抓準時機換重裝寵按 🛡️反制 觸發反殺，再用高傷寵收尾！",
+        dropPool: ["blood", "void", "fire", "poison"],
+        adaptive: true,
+        squad: [{ name:"深淵炎魔", shape:"boss", pal:["#fde047","#dc2626","#f97316","#44403c","#1c1917"], bossType:"demon", hp:300, atk:34, def:22, spd:18, breakMax:4, essences:["fire","void"], tendencyText:"半血啟動焚魂蓄力！", weights:{strike:0.46,counter:0.24,break:0.30} }]
+      }
+    ];
+
+    const PVP_RIVALS = [
+      {
+        id:"pvp_1", mode:"pvp", title:"台北阿凱・鐵壁反制隊", adaptive:true, dropPool:["iron","thunder"],
+        sub:"2 寵小隊｜擅長磁暴雷盾陷阱，小心別無腦按猛攻！",
+        squad:[
+          { name:"磁暴玄岩龜", shape:"armor", pal:["#cbd5e1","#785a40","#38bdf8","#64748b","#1e293b"], hp:160, atk:21, def:31, spd:12, breakMax:3, essences:["iron","thunder"], tendencyText:"偏好 🛡️反制陷阱", weights:{strike:0.24,counter:0.52,break:0.24}, hueShift:22 },
+          { name:"時空聖鎧獅", shape:"armor", pal:["#fef08a","#ea580c","#38bdf8","#fbbf24","#7c2d12"], hp:145, atk:28, def:25, spd:17, breakMax:3, essences:["void","iron"], tendencyText:"會讀你上回招式", weights:{strike:0.36,counter:0.40,break:0.24}, hueShift:180 }
+        ]
+      },
+      {
+        id:"pvp_2", mode:"pvp", title:"台中小安・毒火瘴爆隊", adaptive:true, dropPool:["poison","fire","blood"],
+        sub:"3 寵小隊｜靠換手疊滿灼燒＋劇毒，再引爆煉金瘴爆！",
+        squad:[
+          { name:"瘴爆餘燼鳳", shape:"bird",  pal:["#fde047","#ef4444","#f97316","#27272a","#7f1d1d"], hp:128, atk:30, def:18, spd:26, breakMax:3, essences:["poison","fire"], tendencyText:"偏好 💥破防疊毒引爆", weights:{strike:0.22,counter:0.24,break:0.54}, hueShift:90 },
+          { name:"血祭狂裂狼", shape:"swift", pal:["#fb7185","#be123c","#fde047","#4c0519","#881337"], hp:124, atk:34, def:14, spd:25, breakMax:3, essences:["fire","blood"], tendencyText:"偏好 🔥猛攻吸血", weights:{strike:0.50,counter:0.20,break:0.30}, hueShift:320 },
+          { name:"荊棘毒礦魔", shape:"boss",  pal:["#34d399","#475569","#a3e635","#1e293b","#064e3b"], hp:158, atk:23, def:30, spd:12, breakMax:3, essences:["iron","poison"], tendencyText:"殘局 🛡️反制反毒", weights:{strike:0.18,counter:0.54,break:0.28}, hueShift:140 }
+        ]
+      },
+      {
+        id:"pvp_3", mode:"pvp", title:"高雄阿豪・極速超新星", adaptive:true, dropPool:["void","blood","thunder"],
+        sub:"3 寵究極隊｜開局超新星滿怒搶攻＋鷹眼照妖壓制！",
+        squad:[
+          { name:"超新星獵豹", shape:"swift", pal:["#fef08a","#eab308","#38bdf8","#1e293b","#713f12"], hp:132, atk:34, def:17, spd:31, breakMax:3, essences:["fire","thunder"], tendencyText:"極致先手 🔥猛攻", weights:{strike:0.55,counter:0.20,break:0.25}, hueShift:40 },
+          { name:"疾電毒牙隼", shape:"bird",  pal:["#67e8f9","#0284c7","#e0f2fe","#38bdf8","#0c4a6e"], hp:126, atk:30, def:18, spd:32, breakMax:3, essences:["thunder","poison"], tendencyText:"高速偷速＋疊毒", weights:{strike:0.42,counter:0.18,break:0.40}, hueShift:150 },
+          { name:"死境虛空龍", shape:"boss",  pal:["#e879f9","#6366f1","#fde047","#312e81","#1e1b4b"], hp:150, atk:35, def:22, spd:26, breakMax:3, essences:["blood","void"], tendencyText:"殘血狂化翻盤", weights:{strike:0.30,counter:0.32,break:0.38}, hueShift:270 }
+        ]
+      }
+    ];
+
+    const FOODS = [
+      { id:"pepper", icon:"🌶️", name:"熾熱火椒乾", tag:"力+14 敏+6 體+35", desc:"激發猛攻與狂野基因，偏向火牙／獅王路線。", eff:{str:14,vit:-4,spd:6,dsc:-4,sta:35}, diet:"pepper" },
+      { id:"salt",   icon:"🪨", name:"玄鐵礦鹽餅", tag:"耐+16 紀+4 體+35", desc:"強化礦甲與反制基因，偏向岩殼／重甲龜路線。", eff:{str:-4,vit:16,spd:-2,dsc:4,sta:35}, diet:"salt" },
+      { id:"star",   icon:"🫐", name:"星露寧神果", tag:"紀+18 敏+6 力-8 體+45", desc:"大幅回體並淨化暴戾，偏向星火／靈狐／餘燼鳳路線。", eff:{str:-8,vit:0,spd:6,dsc:18,sta:45}, diet:"star" }
+    ];
+
+    const EVENTS = [
+      {
+        title:"焦岩裂縫的雙色結晶", desc:"探險時發現紅紫交織的像素晶核，你的夥伴緊盯著它。",
+        choices:[
+          { label:"大口吸收狂暴炎能", hint:"力+14 敏+6 紀-8 潛力+10", eff:{str:14,vit:0,spd:6,dsc:-8,pot:10} },
+          { label:"沉心引導純淨星流", hint:"紀+16 耐+6 潛力+12",      eff:{str:-4,vit:6,spd:4,dsc:16,pot:12} }
+        ]
+      },
+      {
+        title:"暴雨中迷路的荒野小獸", desc:"雷雨交加，一隻受傷的小獸縮在洞口發抖。",
+        choices:[
+          { label:"撐傘擋雨並分出果乾", hint:"紀+18 力-6 潛力+12",       eff:{str:-6,vit:4,spd:0,dsc:18,pot:12} },
+          { label:"頂著狂風暴雨硬扛特訓", hint:"耐+16 敏+6 紀-6 潛力+10", eff:{str:0,vit:16,spd:6,dsc:-6,pot:10} }
+        ]
+      },
+      {
+        title:"古遺跡的暗牌石碑", desc:"石碑上刻著「猛攻・反制・破防」三道發光印記。",
+        choices:[
+          { label:"全力轟擊破解石印", hint:"力+12 敏+12 潛力+12（30%獲精髓）", eff:{str:12,vit:0,spd:12,dsc:0,pot:12} },
+          { label:"靜觀古印領悟心機", hint:"紀+14 耐+10 潛力+12（30%獲精髓）", eff:{str:0,vit:10,spd:4,dsc:14,pot:12} }
+        ]
+      }
+    ];
+
+    /*************************************************************************
+     * 6. 存檔系統 (localStorage 白手起家狀態) + 跨軸進化判定演算法
+     *************************************************************************/
+    const SAVE_KEY = "pixel_tamer_v6_save";
+    const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
+
+    function makeFreshState() {
+      return {
+        version: 6,
+        gen: 1,
+        wins: 0,
+        maxTowerCleared: 0,    // 0~5 層
+        sparks: 0,             // 創世火種 (3 階究極覺醒素材)
+        defenseAi: "balanced",
+        baby: {
+          stage: 0, speciesId: "starter", name: "初始微光幼體",
+          ap: 4, maxAp: 4, stamina: 100, potential: 0,
+          genes: { str: 35, vit: 35, spd: 35, dsc: 50 },
+          diet: { pepper: 0, salt: 0, star: 0 },
+          adversity: 0,
+          evIdx: 0
+        },
+        roster: [],            // 2階與3階永久名冊
+        activeSquadIds: [],    // 最多 1~3 隻 (依塔層解鎖)
+        essences: {},          // 白手起家從 0 開始打寶
+        discoveredSpecies: ["starter"],
+        discoveredRes: []
+      };
+    }
+
+    let save = makeFreshState();
+    const runtime = {
+      tab: "raise",
+      lobbyMode: "tower",
+      squadSub: "squad",
+      codexSub: "tree",
+      selectedPetUid: null,
+      mg: null,
+      battle: null,
+      lastMatchCfg: null,
+      resetArmed: false
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 6) {
+          save = Object.assign(makeFreshState(), parsed);
+        }
+      } catch {}
+    }
+
+    function persistSave() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
+    }
+
+    function getUnlockedSquadSlots() {
+      if (save.maxTowerCleared >= 2) return 3;
+      if (save.maxTowerCleared >= 1) return 2;
+      return 1;
+    }
+
+    function getUnlockedEssenceSlots() {
+      return save.maxTowerCleared >= 1 ? 2 : 1;
+    }
+
+    /** 即時計算 0→1 階或 1→2 階的「基因偏移預兆 (Gene Drift Omen)」 */
+    function predictNextEvolution(b = save.baby) {
+      const { str, vit, spd, dsc } = b.genes;
+      if (b.stage === 0) {
+        if (dsc >= 65 && dsc >= str && dsc >= vit) return "s1_star";
+        if (spd >= str && spd >= vit && spd > 42) return "s1_bolt";
+        if (vit > str) return "s1_rock";
+        return "s1_fire";
+      }
+      // Stage 1 -> 12 種跨軸 2 階分支
+      if (b.speciesId === "s1_fire") {
+        if (dsc <= 38 || b.adversity >= 1) return "blood_wolf";
+        if (Math.abs(str - vit) <= 12 && vit >= 45) return "flame_knight";
+        return "lion_king";
+      }
+      if (b.speciesId === "s1_rock") {
+        if (dsc <= 42 || b.diet.salt >= 2) return "thorn_golem";
+        if (str >= 50) return "quake_rhino";
+        return "iron_turtle";
+      }
+      if (b.speciesId === "s1_bolt") {
+        if (dsc <= 40 || b.adversity >= 1) return "venom_mantis";
+        if (dsc >= 62) return "wind_hawk";
+        return "volt_panther";
+      }
+      // s1_star
+      if (b.potential >= 55 && dsc >= 62) return "void_dragon";
+      if (b.diet.star >= 2 || vit >= 48) return "lunar_fox";
+      return "ember_phoenix";
+    }
+
+    const $ = id => document.getElementById(id);
+    function toast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 2300);
+    }
+    function shakeStage(heavy = false) {
+      const el = $("stageViewport");
+      el.classList.remove("anim-shake-sm", "anim-shake-lg");
+      void el.offsetWidth;
+      el.classList.add(heavy ? "anim-shake-lg" : "anim-shake-sm");
+    }
+    function showCutIn(text, isReveal = false) {
+      const bar = document.createElement("div");
+      bar.className = `cutin-bar font-pixel ${isReveal ? "reveal" : ""}`;
+      bar.textContent = text;
+      $("cutinLayer").appendChild(bar);
+      setTimeout(() => bar.remove(), 1280);
+    }
+
+    /*************************************************************************
+     * 7. HTML5 Canvas 像素舞台引擎 (精靈、光環、粒子、浮動字)
+     *************************************************************************/
+    const canvas = $("stageCanvas");
+    const ctx = canvas.getContext("2d");
+    const vfx = { particles: [], floats: [], rings: [], pLunge: 0, eLunge: 0, pHit: 0, eHit: 0, flashA: 0, flashC: "#fff" };
+
+    function resizeCanvas() {
+      const r = $("stageViewport").getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(240, Math.floor(r.width * dpr));
+      canvas.height = Math.max(150, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+    }
+
+    function spawnParticles(xr, yr, color, count = 12, spd = 1.8) {
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + (Math.random() * 0.5 - 0.25);
+        const s = (0.7 + Math.random() * 1.1) * spd;
+        vfx.particles.push({ xr, yr, vx: Math.cos(a)*s, vy: Math.sin(a)*s - 0.5, sz: 3 + Math.floor(Math.random()*4), color, life: 1, decay: 0.026 });
+      }
+    }
+    function spawnFloat(xr, yr, text, color = "#fde047", big = false) {
+      vfx.floats.push({ xr, yr, text, color, big, life: 1, vy: -0.75 });
+    }
+    function spawnRing(xr, yr, color) {
+      vfx.rings.push({ xr, yr, color, r: 8, life: 1 });
+    }
+    function flashCanvas(color = "#fff", alpha = 0.45) {
+      vfx.flashC = color; vfx.flashA = alpha;
+    }
+
+    function drawMonster(cx, cy, size, shape, pal, hueShift, flipX, essences, t, hitTimer, phase2 = false) {
+      const spr = getSpriteCanvas(shape, pal, phase2 ? 320 : hueShift);
+      const breathe = Math.round(Math.sin(t * 4.2) * 3);
+      const jitter = hitTimer > 0 ? Math.sin(hitTimer * 55) * 6 : 0;
+      const pCol = essences && essences[0] ? ESSENCES[essences[0]].color : (phase2 ? "#f43f5e" : pal[1]);
+
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = pCol;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + size * 0.45, size * 0.44, size * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const res = getResonance(essences);
+      if (res || phase2) {
+        ctx.save();
+        ctx.strokeStyle = phase2 ? "#f43f5e" : "#fde047";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(cx, cy + breathe, size * 0.54, t * 1.4, t * 1.4 + Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(cx + jitter, cy + breathe);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.imageSmoothingEnabled = false;
+      if (hitTimer > 0 && Math.floor(hitTimer * 30) % 2 === 0) ctx.filter = "brightness(3.2)";
+      else if (essences && essences.length > 0) { ctx.shadowColor = pCol; ctx.shadowBlur = 11; }
+      ctx.drawImage(spr, -size / 2, -size / 2, size, size);
+      ctx.restore();
+
+      if (essences && essences.length > 0) {
+        essences.forEach((eid, idx) => {
+          const e = ESSENCES[eid]; if (!e) return;
+          const ang = t * 2.2 + idx * Math.PI;
+          const ox = cx + Math.cos(ang) * (size * 0.56);
+          const oy = cy + Math.sin(ang) * (size * 0.24) - 4;
+          ctx.save();
+          ctx.fillStyle = "#0f172a"; ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+          ctx.shadowColor = e.color; ctx.shadowBlur = 8;
+          ctx.beginPath(); ctx.arc(ox, oy, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = e.color; ctx.fillRect(ox - 2.5, oy - 2.5, 5, 5);
+          ctx.restore();
+        });
+      }
+    }
+
+    function renderLoop(ts) {
+      const t = ts / 1000;
+      const w = canvas.clientWidth || 360, h = canvas.clientHeight || 220;
+      ctx.clearRect(0, 0, w, h);
+
+      const inBattle = runtime.tab === "battle" && runtime.battle;
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, 10, w * 0.5, h * 0.5, w * 0.75);
+      if (inBattle && runtime.battle.eActive.phase2) {
+        grad.addColorStop(0, "rgba(190,18,60,0.34)"); grad.addColorStop(1, "#070b14");
+      } else if (inBattle) {
+        grad.addColorStop(0, "rgba(30,58,138,0.26)"); grad.addColorStop(1, "#071019");
+      } else {
+        grad.addColorStop(0, "rgba(16,185,129,0.20)"); grad.addColorStop(1, "#07111a");
+      }
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(56,189,248,0.055)"; ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 12) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+      for (let gy = 0; gy < h; gy += 12) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+
+      if (inBattle) {
+        const b = runtime.battle;
+        const p = b.pActive, e = b.eActive;
+        const sz = Math.min(88, h * 0.42);
+        const px = w * 0.25 + vfx.pLunge, ex = w * 0.75 - vfx.eLunge, cy = h * 0.60;
+        drawMonster(px, cy, sz, p.shape, p.pal, p.hueShift, true, p.essences, t, vfx.pHit, false);
+        const eEss = e.revealedHidden ? e.essences : (e.essences[0] ? [e.essences[0]] : []);
+        drawMonster(ex, cy, sz, e.shape, e.pal, e.hueShift || 0, false, eEss, t, vfx.eHit, !!e.phase2);
+        if (p.shield > 0) {
+          ctx.save(); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.7;
+          ctx.strokeRect(px - sz * 0.48, cy - sz * 0.48, sz * 0.96, sz * 0.96); ctx.restore();
+        }
+        if (e.armorActive) {
+          ctx.save(); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 3; ctx.setLineDash([6, 3]);
+          ctx.strokeRect(ex - sz * 0.52, cy - sz * 0.52, sz * 1.04, sz * 1.04); ctx.restore();
+        }
+      } else if (runtime.tab === "raise") {
+        const sp = SPECIES[save.baby.speciesId] || SPECIES.starter;
+        drawMonster(w * 0.5, h * 0.48, Math.min(108, h * 0.50), sp.shape, sp.pal, 0, false, [], t, 0, false);
+      } else {
+        const pet = save.roster.find(r => r.uid === runtime.selectedPetUid) || save.roster[0];
+        if (pet) {
+          const sp = SPECIES[pet.speciesId] || SPECIES.lion_king;
+          drawMonster(w * 0.5, h * 0.49, Math.min(106, h * 0.50), sp.shape, sp.pal, pet.hueShift || 0, false, pet.essences, t, 0, false);
+        } else {
+          const sp = SPECIES[save.baby.speciesId] || SPECIES.starter;
+          drawMonster(w * 0.5, h * 0.49, Math.min(100, h * 0.46), sp.shape, sp.pal, 0, false, [], t, 0, false);
+        }
+      }
+
+      vfx.pLunge *= 0.84; if (Math.abs(vfx.pLunge) < 0.5) vfx.pLunge = 0;
+      vfx.eLunge *= 0.84; if (Math.abs(vfx.eLunge) < 0.5) vfx.eLunge = 0;
+      if (vfx.pHit > 0) vfx.pHit = Math.max(0, vfx.pHit - 0.03);
+      if (vfx.eHit > 0) vfx.eHit = Math.max(0, vfx.eHit - 0.03);
+
+      for (let i = vfx.rings.length - 1; i >= 0; i--) {
+        const rg = vfx.rings[i]; rg.r += 3.2; rg.life -= 0.06;
+        if (rg.life <= 0) { vfx.rings.splice(i, 1); continue; }
+        ctx.save(); ctx.strokeStyle = rg.color; ctx.lineWidth = 3; ctx.globalAlpha = rg.life;
+        ctx.beginPath(); ctx.arc(rg.xr * w, rg.yr * h, rg.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      }
+      for (let i = vfx.particles.length - 1; i >= 0; i--) {
+        const pt = vfx.particles[i]; pt.xr += pt.vx / w; pt.yr += pt.vy / h; pt.vy += 0.055; pt.life -= pt.decay;
+        if (pt.life <= 0) { vfx.particles.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(pt.xr * w), Math.round(pt.yr * h), pt.sz, pt.sz); ctx.restore();
+      }
+      for (let i = vfx.floats.length - 1; i >= 0; i--) {
+        const f = vfx.floats[i]; f.yr += f.vy / h; f.life -= 0.018;
+        if (f.life <= 0) { vfx.floats.splice(i, 1); continue; }
+        ctx.save(); ctx.globalAlpha = Math.min(1, f.life * 1.4);
+        ctx.font = `900 ${f.big ? 15 : 11.5}px "Courier New", monospace`; ctx.textAlign = "center";
+        ctx.lineWidth = 3; ctx.strokeStyle = "#020617"; ctx.strokeText(f.text, f.xr * w, f.yr * h);
+        ctx.fillStyle = f.color; ctx.fillText(f.text, f.xr * w, f.yr * h); ctx.restore();
+      }
+      if (vfx.flashA > 0.01) {
+        ctx.save(); ctx.globalAlpha = vfx.flashA; ctx.fillStyle = vfx.flashC; ctx.fillRect(0, 0, w, h); ctx.restore();
+        vfx.flashA *= 0.82;
+      }
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    /*************************************************************************
+     * 8. 養成微互動：蓄力時機條、落石格擋、策略餵食、二選一探險、進化
+     *************************************************************************/
+    function startChargeMiniGame() {
+      if (save.baby.ap <= 0 || runtime.mg) return;
+      const fatigued = save.baby.stamina < 30;
+      sfx.tap();
+      $("mgChargeOverlay").classList.remove("hidden");
+      $("raiseNormalCtrl").classList.add("hidden");
+      $("raiseMgCtrl").classList.remove("hidden");
+      $("btnMgAction").textContent = "⚡ 猛擊！(空白鍵)";
+      $("mgChargeHint").textContent = fatigued ? "⚠️ 疲勞加速 1.5x！失誤將扣紀律！" : "瞄準中央金區按下「⚡ 猛擊！」";
+      $("mgChargeHint").style.color = fatigued ? "#fda4af" : "#cbd5e1";
+
+      runtime.mg = { kind:"charge", fatigued, round:1, pos:6, dir:1, speed: fatigued ? 150 : 100, paused:false, perf:0, good:0, miss:0, ts:performance.now() };
+      $("mgChargeRound").textContent = "1 / 3";
+      $("mgChargeScore").textContent = "PERFECT: 0";
+      $("mgChargeJudge").textContent = "";
+
+      const step = (now) => {
+        if (!runtime.mg || runtime.mg.kind !== "charge") return;
+        const m = runtime.mg;
+        const dt = Math.min(0.05, (now - m.ts) / 1000); m.ts = now;
+        if (!m.paused) {
+          m.pos += m.dir * m.speed * dt;
+          if (m.pos >= 96) { m.pos = 96; m.dir = -1; }
+          if (m.pos <= 4)  { m.pos = 4;  m.dir = 1; }
+          $("mgChargeCur").style.left = m.pos + "%";
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    function startRockMiniGame() {
+      if (save.baby.ap <= 0 || runtime.mg) return;
+      const fatigued = save.baby.stamina < 30;
+      sfx.tap();
+      $("mgRockOverlay").classList.remove("hidden");
+      $("raiseNormalCtrl").classList.add("hidden");
+      $("raiseMgCtrl").classList.remove("hidden");
+      $("btnMgAction").textContent = "🛡️ 格擋！(空白鍵)";
+      $("mgRockTip").textContent = fatigued ? "⚠️ 疲勞加速 1.5x！" : "落石飛進藍區時按格擋！";
+
+      runtime.mg = { kind:"rock", fatigued, wave:1, x:98, speed: fatigued ? 88 : 58, done:false, perf:0, good:0, miss:0, lock:0, ts:performance.now() };
+      $("mgRockWave").textContent = "1 / 3";
+      $("mgRockScore").textContent = "完美彈反: 0";
+      $("mgRockJudge").textContent = "";
+
+      const step = (now) => {
+        if (!runtime.mg || runtime.mg.kind !== "rock") return;
+        const m = runtime.mg;
+        const dt = Math.min(0.05, (now - m.ts) / 1000); m.ts = now;
+        if (!m.done) {
+          m.x -= m.speed * dt;
+          $("mgRockObj").style.left = m.x + "%";
+          if (m.x <= 8) {
+            m.done = true; m.miss++; sfx.miss(); shakeStage(true);
+            $("mgRockJudge").textContent = "💥 MISS 受擊！"; $("mgRockJudge").style.color = "#fb7185";
+            advanceRockWave();
+          }
+        }
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    function advanceRockWave() {
+      const m = runtime.mg; if (!m) return;
+      $("mgRockScore").textContent = `完美彈反: ${m.perf}`;
+      setTimeout(() => {
+        if (!runtime.mg || runtime.mg.kind !== "rock") return;
+        if (m.wave >= 3) finishMiniGame();
+        else {
+          m.wave++; m.x = 98; m.done = false;
+          m.speed = (58 + (m.wave - 1) * 14) * (m.fatigued ? 1.5 : 1);
+          $("mgRockWave").textContent = `${m.wave} / 3`;
+          $("mgRockJudge").textContent = "";
+        }
+      }, 420);
+    }
+
+    function tapMiniGame() {
+      const m = runtime.mg; if (!m) return;
+      if (m.kind === "charge") {
+        if (m.paused) return;
+        m.paused = true;
+        if (m.pos >= 43 && m.pos <= 57) { m.perf++; $("mgChargeJudge").textContent = "★ PERFECT!!"; $("mgChargeJudge").style.color = "#fde047"; sfx.perfect(); shakeStage(true); }
+        else if (m.pos >= 26 && m.pos <= 74) { m.good++; $("mgChargeJudge").textContent = "GOOD!"; $("mgChargeJudge").style.color = "#34d399"; sfx.good(); }
+        else { m.miss++; $("mgChargeJudge").textContent = "MISS..."; $("mgChargeJudge").style.color = "#fb7185"; sfx.miss(); }
+        $("mgChargeScore").textContent = `PERFECT: ${m.perf}`;
+        setTimeout(() => {
+          if (!runtime.mg || runtime.mg.kind !== "charge") return;
+          if (m.round >= 3) finishMiniGame();
+          else {
+            m.round++; m.speed += 22; m.paused = false; m.ts = performance.now();
+            $("mgChargeRound").textContent = `${m.round} / 3`;
+            $("mgChargeJudge").textContent = "";
+          }
+        }, 360);
+      } else if (m.kind === "rock") {
+        if (m.done || performance.now() < m.lock) return;
+        if (m.x >= 14 && m.x <= 40) {
+          m.done = true; m.perf++; sfx.perfect(); shakeStage(true);
+          $("mgRockJudge").textContent = "⚡ 完美彈反！"; $("mgRockJudge").style.color = "#67e8f9";
+          advanceRockWave();
+        } else if (m.x > 8 && m.x <= 52) {
+          m.done = true; m.good++; sfx.good();
+          $("mgRockJudge").textContent = "🛡️ 穩健格擋"; $("mgRockJudge").style.color = "#34d399";
+          advanceRockWave();
+        } else {
+          m.lock = performance.now() + 220; sfx.tap();
+          $("mgRockJudge").textContent = "太早舉盾！"; $("mgRockJudge").style.color = "#fde047";
+        }
+      }
+    }
+
+    function finishMiniGame() {
+      const m = runtime.mg; if (!m) return;
+      const b = save.baby;
+      const gain = 12 + m.perf * 4 + m.good * 2;
+      const pot = m.perf * 12 + m.good * 4;
+      const dscPen = m.fatigued ? -(m.miss * 7) : 0;
+
+      b.ap = Math.max(0, b.ap - 1);
+      b.stamina = clamp(b.stamina - 22);
+      b.potential = clamp(b.potential + pot);
+      b.genes.dsc = clamp(b.genes.dsc + dscPen);
+
+      if (m.kind === "charge") {
+        b.genes.str = clamp(b.genes.str + gain);
+        b.genes.spd = clamp(b.genes.spd + Math.round(gain * 0.75));
+        b.genes.vit = clamp(b.genes.vit - 4);
+        $("stageSpeech").textContent = `蓄力特訓完成！力量+${gain}、敏捷+${Math.round(gain*0.75)}、潛力+${pot}！`;
+      } else {
+        b.genes.vit = clamp(b.genes.vit + gain);
+        b.genes.str = clamp(b.genes.str - 4);
+        $("stageSpeech").textContent = `落石格擋完成！耐力+${gain}、潛力+${pot}！`;
+      }
+
+      quitMiniGame();
+      spawnParticles(0.5, 0.48, m.kind === "charge" ? "#fb923c" : "#38bdf8", 16, 2);
+      persistSave();
+      renderAll();
+    }
+
+    function quitMiniGame() {
+      runtime.mg = null;
+      $("mgChargeOverlay").classList.add("hidden");
+      $("mgRockOverlay").classList.add("hidden");
+      $("raiseMgCtrl").classList.add("hidden");
+      $("raiseNormalCtrl").classList.remove("hidden");
+    }
+
+    function evolveBaby() {
+      const b = save.baby;
+      if (b.ap > 0) { toast(`請先完成剩餘 ${b.ap} 回合培育再進化！`); return; }
+      const nextId = predictNextEvolution(b);
+      const sp = SPECIES[nextId];
+
+      sfx.resonance();
+      flashCanvas("#fde047", 0.55);
+      spawnParticles(0.5, 0.48, "#fde047", 24, 2.5);
+      if (!save.discoveredSpecies.includes(nextId)) save.discoveredSpecies.push(nextId);
+
+      if (b.stage === 0) {
+        b.stage = 1; b.speciesId = sp.id; b.name = sp.name;
+        b.ap = 6; b.maxAp = 6; b.stamina = 100;
+        showCutIn(`✨ 1 階破殼進化：【${sp.name}】！`);
+        $("stageSpeech").textContent = `進化成 1 階【${sp.name}】！已可挑戰第 1 層試煉塔，或再培育 6 回合進化 2 階！`;
+      } else {
+        // 進化為 2 階成熟體 -> 存入永久名冊，並自動編入空位，同時孵化新 0 階蛋！
+        const mult = 1 + (b.potential / 100) * 0.24 + Math.min(0.15, (save.gen - 1) * 0.03);
+        const newPet = {
+          uid: "pet_" + Date.now() + "_" + Math.floor(Math.random() * 999),
+          speciesId: sp.id,
+          stage: 2,
+          name: sp.name,
+          stats: {
+            hp: Math.round(sp.base.hp * mult),
+            atk: Math.round(sp.base.atk * mult),
+            def: Math.round(sp.base.def * mult),
+            spd: Math.round(sp.base.spd * mult)
+          },
+          essences: [],
+          hueShift: 0,
+          lore: `Gen-${save.gen} 培育誕生（潛力 ${b.potential}），援護技：【${sp.assist.name}】${sp.assist.desc}`
+        };
+        save.roster.unshift(newPet);
+        if (save.activeSquadIds.length < getUnlockedSquadSlots()) {
+          save.activeSquadIds.push(newPet.uid);
+        }
+        runtime.selectedPetUid = newPet.uid;
+
+        // 孵化下一顆 0 階幼體蛋
+        save.gen++;
+        save.baby = {
+          stage: 0, speciesId: "starter", name: "初始微光幼體",
+          ap: 4, maxAp: 4, stamina: 100, potential: 0,
+          genes: { str: 35, vit: 35, spd: 35, dsc: 50 },
+          diet: { pepper: 0, salt: 0, star: 0 }, adversity: 0, evIdx: b.evIdx
+        };
+        showCutIn(`👑 2 階成熟【${sp.name}】加入名冊！`);
+        toast(`👑 ${sp.name} 已加入名冊並可編入出戰小隊！新世代 0 階蛋已孵化！`);
+        $("stageSpeech").textContent = `【${sp.name}】已進入名冊！快去「⚔️ 試煉與PvP」挑戰試煉塔，或繼續養下一隻夥伴！`;
+      }
+      persistSave();
+      renderAll();
+    }
+
+    /*************************************************************************
+     * 9. 戰鬥引擎：三向暗牌博弈 + 3 寵換手援護 + 1明1暗底牌 + 5層Boss機制
+     *************************************************************************/
+    const CARD_META = {
+      strike:  { name:"猛攻", icon:"🔥", color:"#fb923c" },
+      counter: { name:"反制", icon:"🛡️", color:"#38bdf8" },
+      break:   { name:"破防", icon:"💥", color:"#c084fc" }
+    };
+    const AUTO_GEARS = [
+      { id:"manual",   label:"🎮 手動讀心" },
+      { id:"aggro",    label:"🔥 自動：侵略" },
+      { id:"guard",    label:"🛡️ 自動：防守" },
+      { id:"balanced", label:"⚖️ 自動：均衡" }
+    ];
+
+    function buildUnitFromPet(pet) {
+      const sp = SPECIES[pet.speciesId] || SPECIES.starter;
+      const ess = pet.essences || [];
+      const res = getResonance(ess);
+      const spdBonus = ess.includes("thunder") ? 7 : 0;
+      const defMult = ess.includes("void") ? 0.85 : 1.0; // SSR 虛空悖論雙面刃代價
+      return {
+        uid: pet.uid, name: pet.name, speciesId: sp.id, shape: sp.shape, pal: sp.pal,
+        card: sp.card, assist: sp.assist, hueShift: pet.hueShift || 0,
+        maxHp: pet.stats.hp, hp: pet.stats.hp, atk: pet.stats.atk,
+        def: Math.round(pet.stats.def * defMult), spd: pet.stats.spd + spdBonus,
+        essences: [...ess], res,
+        rage: (res && res.id === "res_supernova") ? 100 : 25,
+        shield: 0, burn: 0, poison: 0, atkBuff: 0, stunned: false, voidUsed: false,
+        breakMax: 3, breakCur: 3, armorActive: false, armorBrokenTurns: 0,
+        phase2: false, phase2Charge: false, revealedHidden: true, ko: false
+      };
+    }
+
+    function buildUnitFromEnemy(e) {
+      const ess = e.essences || [];
+      const res = getResonance(ess);
+      return {
+        uid: "e_" + Math.random(), name: e.name, shape: e.shape || "boss", pal: e.pal || ["#fde047","#dc2626","#f97316","#44403c","#1c1917"],
+        bossType: e.bossType || null, hueShift: e.hueShift || 0,
+        maxHp: e.hp, hp: e.hp, atk: e.atk, def: e.def, spd: e.spd,
+        essences: [...ess], res, rage: (res && res.id === "res_supernova") ? 100 : 20,
+        shield: 0, burn: 0, poison: 0, atkBuff: 0, stunned: false, voidUsed: false,
+        breakMax: e.breakMax || 3, breakCur: e.breakMax || 3,
+        armorActive: !!e.armorActive, armorBrokenTurns: 0,
+        phase2: false, phase2Charge: false, revealedHidden: false,
+        tendencyText: e.tendencyText || "均衡博弈",
+        weights: e.weights || { strike: 0.34, counter: 0.33, break: 0.33 }, ko: false
+      };
+    }
+
+    function startMatch(cfg) {
+      // 若名冊尚無 2 階寵，允許直接派 1 階成長期幼獸上陣體驗第 1 層！
+      let squadUnits = save.activeSquadIds
+        .map(id => save.roster.find(r => r.uid === id))
+        .filter(Boolean)
+        .map(buildUnitFromPet);
+
+      if (squadUnits.length === 0) {
+        if (save.baby.stage >= 1) {
+          const sp = SPECIES[save.baby.speciesId];
+          squadUnits = [buildUnitFromPet({
+            uid: "baby_temp", speciesId: sp.id, name: sp.name,
+            stats: { ...sp.base }, essences: [], hueShift: 0
+          })];
+        } else {
+          toast("0 階幼體尚未破殼！請先在「🌱 養成」完成 4 回合破殼進化！");
+          return;
+        }
+      }
+
+      sfx.tap();
+      runtime.lastMatchCfg = cfg;
+      runtime.tab = "battle";
+      runtime.battle = {
+        cfg, turn: 1, busy: false, ended: false,
+        pSquad: squadUnits,
+        eSquad: cfg.squad.map(buildUnitFromEnemy),
+        pIdx: 0, eIdx: 0,
+        get pActive() { return this.pSquad[this.pIdx]; },
+        get eActive() { return this.eSquad[this.eIdx]; },
+        ultArmed: false, swapCd: 0, autoIdx: 0,
+        lastPCard: null, lastECard: null,
+        mvp: { base: 0, essence: 0, mind: 0, tagin: 0, wins: 0, turns: 0 }
+      };
+
+      renderAll();
+      if (runtime.battle.pActive.res && runtime.battle.pActive.res.id === "res_supernova") {
+        sfx.resonance(); showCutIn("🔥⚡【等離子超新星】開局滿怒 100%！");
+      }
+      $("bTicker").textContent = `⚔️ 遭遇 ${cfg.title}！觀察明牌精髓與傾向，押下暗牌！`;
+    }
+
+    function revealEnemyHidden(eUnit) {
+      if (eUnit.revealedHidden) return;
+      eUnit.revealedHidden = true;
+      sfx.reveal(); shakeStage(true); flashCanvas("#f43f5e", 0.35);
+      const e2 = eUnit.essences[1] ? ESSENCES[eUnit.essences[1]] : null;
+      const lbl = eUnit.res ? `【${eUnit.res.name}】` : (e2 ? `${e2.icon}${e2.name}` : "隱藏血脈");
+      showCutIn(`⚠️ 敵方底牌揭露！${lbl} 發動！`, true);
+      renderBattleHUD();
+    }
+
+    function triggerTagIn(reserveIdx) {
+      const b = runtime.battle;
+      if (!b || b.busy || b.ended || b.swapCd > 0) return;
+      const reserves = b.pSquad.map((u, i) => ({ u, i })).filter(x => x.i !== b.pIdx);
+      const tgt = reserves[reserveIdx];
+      if (!tgt || tgt.u.ko) return;
+
+      b.pIdx = tgt.i; b.swapCd = 1; b.ultArmed = false;
+      const p = b.pActive, e = b.eActive;
+      sfx.tagin(); spawnRing(0.25, 0.58, "#38bdf8"); spawnParticles(0.25, 0.58, "#fde047", 15, 2);
+
+      const aid = p.assist ? p.assist.id : "spark";
+      let msg = p.assist ? p.assist.desc : "援護登場";
+      if (aid === "king_roar" || aid === "roar") {
+        p.atkBuff = 2; p.rage = Math.min(100, p.rage + 20); b.mvp.tagin += 25;
+      } else if (aid === "blood_rip") {
+        const d = applyDamage(p, e, p.atk * 0.9, false, true, true);
+        p.hp = Math.min(p.maxHp, p.hp + Math.round(d * 0.4)); b.mvp.tagin += d;
+      } else if (aid === "holy_wall") {
+        const sh = Math.round(p.maxHp * 0.22); p.shield += sh; e.burn = Math.min(4, e.burn + 1); b.mvp.tagin += sh;
+      } else if (aid === "iron_fort" || aid === "shell") {
+        const sh = Math.round(p.maxHp * 0.28); p.shield += sh; e.breakCur = Math.max(0, e.breakCur - 1); b.mvp.tagin += sh;
+        checkBreak(e, true);
+      } else if (aid === "thorn_in") {
+        const sh = Math.round(p.maxHp * 0.18); p.shield += sh; e.poison = Math.min(4, e.poison + 2); b.mvp.tagin += sh + 16;
+      } else if (aid === "quake_brk") {
+        e.breakCur = Math.max(0, e.breakCur - 2); b.mvp.tagin += 35;
+        checkBreak(e, true);
+      } else if (aid === "volt_zap" || aid === "dash") {
+        const d = applyDamage(p, e, p.atk * 0.75, false, true, true); p.spd += 6; b.mvp.tagin += d;
+      } else if (aid === "recon_eye" || aid === "void_scan") {
+        p.rage = Math.min(100, p.rage + (aid === "void_scan" ? 30 : 25)); b.mvp.tagin += 30;
+        if (!e.revealedHidden) revealEnemyHidden(e);
+      } else if (aid === "venom_cut") {
+        e.poison = Math.min(4, e.poison + 2); b.mvp.tagin += 24;
+      } else if (aid === "ash_fan" || aid === "ember") {
+        e.burn = Math.min(4, e.burn + 1); e.poison = Math.min(4, e.poison + 1); b.mvp.tagin += 26;
+      } else if (aid === "moon_heal") {
+        const h = Math.round(p.maxHp * 0.22); p.hp = Math.min(p.maxHp, p.hp + h); p.burn = 0; p.poison = 0; b.mvp.tagin += h;
+      } else {
+        p.rage = Math.min(100, p.rage + 20); b.mvp.tagin += 15;
+      }
+
+      showCutIn(`🔄 援護！【${p.name}】${p.assist ? p.assist.name : ""}：${msg}`);
+      renderBattleHUD(); renderBattleControls();
+    }
+
+    function checkBreak(target, isEnemy) {
+      if (target.breakCur > 0 || target.stunned) return;
+      target.stunned = true; target.breakCur = target.breakMax;
+      if (target.armorActive) { target.armorActive = false; target.armorBrokenTurns = 2; }
+      sfx.breakSfx(); shakeStage(true);
+      spawnRing(isEnemy ? 0.75 : 0.25, 0.58, "#fde047");
+      spawnFloat(isEnemy ? 0.75 : 0.25, 0.34, "💥 BREAK!", "#fde047", true);
+    }
+
+    function applyDamage(atkUnit, defUnit, amt, isDirect, isPlayerAtk, bypassArmor = false) {
+      let dmg = Math.max(1, Math.round(amt));
+      if (isDirect && defUnit.armorActive && !bypassArmor) {
+        dmg = Math.max(4, Math.round(dmg * 0.25));
+        spawnFloat(isPlayerAtk ? 0.75 : 0.25, 0.36, "🛡️礦甲-75%", "#38bdf8");
+      }
+      if (defUnit.shield > 0) {
+        const ab = Math.min(defUnit.shield, dmg); defUnit.shield -= ab; dmg -= ab;
+        if (ab > 0) spawnFloat(isPlayerAtk ? 0.75 : 0.25, 0.44, `🛡️盾-${ab}`, "#7dd3fc");
+      }
+      defUnit.hp = Math.max(0, defUnit.hp - dmg);
+
+      if (defUnit.hp === 0 && defUnit.essences.includes("void") && !defUnit.voidUsed) {
+        defUnit.voidUsed = true;
+        if (!isPlayerAtk && !defUnit.revealedHidden) revealEnemyHidden(defUnit);
+        const h = Math.round(defUnit.maxHp * 0.30); defUnit.hp = Math.min(defUnit.maxHp, 1 + h);
+        spawnRing(isPlayerAtk ? 0.75 : 0.25, 0.58, "#c084fc");
+        spawnFloat(isPlayerAtk ? 0.75 : 0.25, 0.32, `🌌鎖血+${h}`, "#e879f9", true);
+        if (defUnit.res && defUnit.res.id === "res_executor") { defUnit.rage = 100; showCutIn("🩸🌌【死境處刑者】鎖血復活滿怒！"); }
+      }
+
+      if (isPlayerAtk && defUnit.bossType === "demon" && !defUnit.phase2 && defUnit.hp > 0 && defUnit.hp <= defUnit.maxHp * 0.5) {
+        defUnit.phase2 = true; defUnit.phase2Charge = true;
+        sfx.reveal(); shakeStage(true); flashCanvas("#dc2626", 0.45);
+        showCutIn("🔥 深淵炎魔進入【二階段：焚魂領域】！", true);
+      }
+      return dmg;
+    }
+
+    function playMindCard(pCard) {
+      const b = runtime.battle;
+      if (!b || b.busy || b.ended) return;
+      b.busy = true; b.mvp.turns++; b.swapCd = 0;
+
+      const p = b.pActive, e = b.eActive;
+      const eStunned = e.stunned;
+      let eCard = null;
+      if (!eStunned) {
+        if (e.bossType === "demon" && e.phase2Charge) eCard = "strike";
+        else {
+          let w = { ...e.weights };
+          if (b.cfg.adaptive && b.lastPCard) {
+            const anti = { strike:"counter", counter:"break", break:"strike" }[b.lastPCard];
+            w[anti] += 0.24;
+          }
+          const sum = w.strike + w.counter + w.break;
+          let r = Math.random() * sum;
+          eCard = (r -= w.strike) <= 0 ? "strike" : (r -= w.counter) <= 0 ? "counter" : "break";
+        }
+      }
+
+      b.lastPCard = pCard; if (eCard) b.lastECard = eCard;
+      const outcome = eStunned ? "win" : (pCard === eCard ? "tie" : ((pCard==="strike"&&eCard==="break")||(pCard==="counter"&&eCard==="strike")||(pCard==="break"&&eCard==="counter") ? "win" : "lose"));
+      const useUlt = b.ultArmed && p.rage >= 100;
+      if (useUlt) { p.rage = 0; b.ultArmed = false; }
+
+      renderBattleControls();
+
+      // 暗牌碰撞展示
+      const pm = CARD_META[pCard], em = eCard ? CARD_META[eCard] : { name:"暈眩", icon:"💫", color:"#94a3b8" };
+      $("clashLayer").innerHTML = `
+        <div class="clash-card ${outcome==="win"?"win":outcome==="lose"?"lose":"tie"}">
+          <div style="font-size:22px;">${pm.icon}</div>
+          <div class="font-pixel" style="font-size:11.5px;font-weight:900;color:${pm.color};">${useUlt?"🔥奧義・":""}${pm.name}</div>
+        </div>
+        <div class="clash-vs font-pixel">${outcome==="win"?"讀心完勝":outcome==="lose"?"遭敵看破":"平手拚速"}</div>
+        <div class="clash-card ${outcome==="lose"?"win":outcome==="win"?"lose":"tie"}">
+          <div style="font-size:22px;">${em.icon}</div>
+          <div class="font-pixel" style="font-size:11.5px;font-weight:900;color:${em.color};">${em.name}</div>
+        </div>`;
+      $("clashLayer").classList.remove("hidden");
+
+      if (outcome === "win") { sfx.clashWin(); b.mvp.wins++; }
+      else if (outcome === "lose") sfx.clashLose();
+      else sfx.clashTie();
+
+      setTimeout(() => {
+        $("clashLayer").classList.add("hidden");
+        if (!runtime.battle || runtime.battle.ended) return;
+        if (eStunned) e.stunned = false;
+
+        if (outcome === "win") {
+          execSide(p, e, pCard, true, useUlt, true);
+          finishRoundStep();
+        } else if (outcome === "lose") {
+          execSide(e, p, eCard, true, false, false);
+          if (pCard === "counter" && p.res && p.res.id === "res_thornfort" && p.hp > 0) {
+            const rf = applyDamage(p, e, e.atk * 0.45, false, true, true);
+            e.poison = Math.min(4, e.poison + 1); b.mvp.essence += rf;
+            spawnFloat(0.75, 0.36, `🛡️荊棘-${rf}`, "#2dd4bf");
+          }
+          finishRoundStep();
+        } else {
+          if (p.spd >= e.spd) {
+            execSide(p, e, pCard, false, useUlt, true);
+            renderBattleHUD();
+            if (e.hp <= 0) { finishRoundStep(); return; }
+            setTimeout(() => { if (runtime.battle && !runtime.battle.ended) { execSide(e, p, eCard, false, false, false); finishRoundStep(); } }, 500);
+          } else {
+            execSide(e, p, eCard, false, false, false);
+            renderBattleHUD();
+            if (p.hp <= 0) { finishRoundStep(); return; }
+            setTimeout(() => { if (runtime.battle && !runtime.battle.ended) { execSide(p, e, pCard, false, useUlt, true); finishRoundStep(); } }, 500);
+          }
+        }
+      }, 760);
+    }
+
+    function execSide(actor, target, card, isWin, isUlt, isPlayer) {
+      const b = runtime.battle;
+      const xA = isPlayer ? 0.25 : 0.75, xT = isPlayer ? 0.75 : 0.25;
+      if (isPlayer) { vfx.pLunge = 28; vfx.eHit = 0.35; } else { vfx.eLunge = 28; vfx.pHit = 0.35; }
+
+      if (!isPlayer && !actor.revealedHidden) {
+        const e2 = actor.essences[1];
+        if ((e2 && ESSENCES[e2].card === card) || (actor.res && actor.res.card === card)) revealEnemyHidden(actor);
+      }
+
+      const res = actor.res, ess = actor.essences;
+      const isLow = actor.hp < actor.maxHp * 0.5;
+      const execOn = res && res.id === "res_executor" && actor.hp < actor.maxHp * 0.35;
+
+      let effDef = target.def * (card === "strike" && ess.includes("fire") ? 0.75 : card === "break" ? 0.65 : 1);
+      let raw = Math.max(12, actor.atk * 1.48 - effDef * 0.42);
+      if (actor.atkBuff > 0) raw *= 1.35;
+      if (ess.includes("blood") && isLow) raw *= 1.40;
+      if (execOn) raw *= 1.45;
+      if (!isPlayer && actor.bossType === "demon" && actor.phase2Charge && card === "strike") { raw *= 1.65; actor.phase2Charge = false; }
+
+      const clashM = isWin ? 1.30 : 1.0;
+      let ultM = isUlt ? 1.65 : 1.0;
+      if (isUlt && res && res.id === "res_supernova") ultM *= 1.55;
+
+      let bypass = false;
+      if (card === "break" && isWin) { target.breakCur = Math.max(0, target.breakCur - 2); bypass = true; }
+      else if (card === "break" || (card === "counter" && isWin)) target.breakCur = Math.max(0, target.breakCur - 1);
+      if (isUlt) target.breakCur = Math.max(0, target.breakCur - 1);
+
+      const dealt = applyDamage(actor, target, raw * clashM * ultM * (target.stunned ? 1.35 : 1), true, isPlayer, bypass);
+      if (isPlayer) {
+        const baseS = Math.round(dealt / clashM);
+        b.mvp.base += baseS;
+        if (isWin) b.mvp.mind += Math.max(4, dealt - baseS);
+      }
+
+      actor.rage = Math.min(100, actor.rage + (isWin ? 35 : 20));
+      spawnParticles(xT, 0.56, CARD_META[card].color, isWin ? 16 : 9, isWin ? 2.1 : 1.4);
+      spawnFloat(xT, 0.46, `${isUlt ? "🔥奧義 " : ""}-${dealt}`, isWin ? "#fde047" : "#fda4af", isWin || isUlt);
+      shakeStage(isWin || isUlt);
+
+      if (card === "strike") {
+        if (ess.includes("fire")) target.burn = Math.min(4, target.burn + (res && res.id === "res_hellblood" && target.hp < target.maxHp * 0.4 ? 2 : 1));
+        if (ess.includes("thunder") && isWin && target.hp > 0) {
+          const zd = applyDamage(actor, target, dealt * 0.45, false, isPlayer, true);
+          if (isPlayer) b.mvp.essence += zd;
+          spawnRing(xT, 0.55, "#facc15"); spawnFloat(xT, 0.30, `⚡追雷-${zd}`, "#facc15", true);
+        }
+        if (res && res.id === "res_neurofang" && actor.spd > target.spd) {
+          actor.spd += 4; target.spd = Math.max(5, target.spd - 4); target.poison = Math.min(4, target.poison + 1);
+          showCutIn("⚡☣️【神經麻痺毒牙】偷速＋疊毒！");
+        }
+      }
+      if (card === "counter") {
+        if (ess.includes("iron")) { const sh = Math.round(actor.maxHp * 0.18); actor.shield += sh; if (isPlayer) b.mvp.essence += sh; spawnRing(xA, 0.58, "#38bdf8"); }
+        if (ess.includes("void") && isWin) actor.rage = Math.min(100, actor.rage + 40);
+        if (res && res.id === "res_magstorm" && isWin && target.hp > 0) {
+          const sd = applyDamage(actor, target, actor.atk * 1.15, false, isPlayer, true);
+          target.breakCur = Math.max(0, target.breakCur - 2); if (isPlayer) b.mvp.essence += sd;
+          sfx.resonance(); showCutIn(`🛡️⚡【磁暴雷盾】3連落雷 -${sd}＋麻痺！`);
+        }
+        if (res && res.id === "res_mirror" && isWin && target.hp > 0) {
+          const rd = applyDamage(actor, target, target.atk * 1.5, false, isPlayer, true);
+          actor.atk = Math.round(actor.atk * 1.2); if (isPlayer) b.mvp.essence += rd;
+          sfx.resonance(); showCutIn(`🌌🛡️【時空鏡像】150% 反射 -${rd}！`);
+        }
+        if (res && res.id === "res_thornfort") target.poison = Math.min(4, target.poison + 2);
+      }
+      if (card === "break") {
+        if (ess.includes("poison")) target.poison = Math.min(4, target.poison + 2);
+        if (res && res.id === "res_alchburst" && (isWin || isUlt) && (target.burn + target.poison) > 0 && target.hp > 0) {
+          const st = target.burn + target.poison;
+          const bd = applyDamage(actor, target, target.maxHp * 0.12 * st, false, isPlayer, true);
+          target.burn = 0; target.poison = 0; if (isPlayer) b.mvp.essence += bd;
+          sfx.resonance(); showCutIn(`☣️🔥【煉金瘴爆】引爆 ${st} 層！-${bd}！`);
+        }
+      }
+      if (ess.includes("blood")) {
+        const h = Math.max(4, Math.round(dealt * (((card==="break"&&isWin)||execOn) ? 0.48 : 0.28)));
+        actor.hp = Math.min(actor.maxHp, actor.hp + h); if (isPlayer) b.mvp.essence += h;
+        spawnFloat(xA, 0.34, `🩸+${h}`, "#f43f5e");
+      }
+
+      checkBreak(target, isPlayer);
+      if (actor.atkBuff > 0) actor.atkBuff--;
+      $("bTicker").textContent = `${actor.name}【${CARD_META[card].name}】造成 ${dealt} 點傷害！`;
+    }
+
+    function finishRoundStep() {
+      const b = runtime.battle; if (!b || b.ended) return;
+      renderBattleHUD();
+
+      setTimeout(() => {
+        if (!runtime.battle || runtime.battle.ended) return;
+        const p = b.pActive, e = b.eActive;
+
+        // 血月晶禁忌自損 8%
+        if (p.hp > 1 && p.essences.includes("blood")) {
+          const sd = Math.max(3, Math.round(p.maxHp * 0.08));
+          p.hp = Math.max(1, p.hp - sd);
+          spawnFloat(0.25, 0.50, `🩸獻祭-${sd}`, "#fb7185");
+        }
+        if (e.hp > 0 && e.burn > 0) {
+          const bd = applyDamage(p, e, e.maxHp * 0.06 * e.burn, false, true, true);
+          b.mvp.essence += bd; spawnFloat(0.75, 0.34, `🔥灼燒-${bd}`, "#fb923c");
+          if (p.res && p.res.id === "res_hellblood" && p.hp > 0) { p.hp = Math.min(p.maxHp, p.hp + bd); b.mvp.essence += bd; spawnFloat(0.25, 0.34, `🩸血祭+${bd}`, "#fb7185"); }
+        }
+        if (e.hp > 0 && e.poison > 0) {
+          const pd = applyDamage(p, e, e.maxHp * 0.05 * e.poison, false, true, true);
+          b.mvp.essence += pd; spawnFloat(0.75, 0.24, `☣️劇毒-${pd}`, "#34d399");
+        }
+        if (p.hp > 0 && p.burn > 0) { const bd = applyDamage(e, p, p.maxHp * 0.05 * p.burn, false, false, true); spawnFloat(0.25, 0.34, `🔥-${bd}`, "#fb923c"); }
+        if (p.hp > 0 && p.poison > 0) { const pd = applyDamage(e, p, p.maxHp * 0.045 * p.poison, false, false, true); spawnFloat(0.25, 0.24, `☣️-${pd}`, "#34d399"); }
+
+        if (e.bossType === "demon" && e.phase2 && e.hp > 0) {
+          if (p.hp > 0) { const fd = Math.max(6, Math.round(p.maxHp * 0.06)); p.hp = Math.max(1, p.hp - fd); }
+          if (b.turn % 2 === 1) { e.phase2Charge = true; $("bTicker").textContent = "⚠️ 深淵炎魔正在蓄力【滅世猛攻】！按 🛡️反制 反殺！"; }
+        }
+        if (e.bossType === "golem" && !e.armorActive && e.hp > 0) {
+          e.armorBrokenTurns--;
+          if (e.armorBrokenTurns <= 0) { e.armorActive = true; spawnFloat(0.75, 0.38, "🛡️礦甲重鑄", "#38bdf8", true); }
+        }
+
+        if (e.hp <= 0) {
+          e.ko = true;
+          const nextE = b.eSquad.findIndex(u => !u.ko);
+          if (nextE === -1) { endMatch(true); return; }
+          b.eIdx = nextE; sfx.tagin(); showCutIn(`⚔️ 敵方後備【${b.eActive.name}】登場！`, true);
+        }
+        if (p.hp <= 0) {
+          p.ko = true;
+          const nextP = b.pSquad.findIndex(u => !u.ko);
+          if (nextP === -1) { endMatch(false); return; }
+          b.pIdx = nextP; sfx.tagin(); showCutIn(`🔄 援護接棒！【${b.pActive.name}】出戰！`);
+        }
+
+        b.turn++; b.busy = false;
+        renderAll();
+
+        if (b.autoIdx > 0 && !b.ended) {
+          setTimeout(() => {
+            if (!runtime.battle || runtime.battle.busy || runtime.battle.ended || runtime.battle.autoIdx === 0) return;
+            const gId = AUTO_GEARS[runtime.battle.autoIdx].id;
+            if (runtime.battle.pActive.rage >= 100) runtime.battle.ultArmed = true;
+            const c = gId === "aggro" ? (Math.random()<0.7?"strike":"break") : gId === "guard" ? (Math.random()<0.7?"counter":"strike") : (["strike","counter","break"][Math.floor(Math.random()*3)]);
+            playMindCard(c);
+          }, 520);
+        }
+      }, 450);
+    }
+
+    function endMatch(won) {
+      const b = runtime.battle; b.ended = true; b.busy = false;
+      if (won) { sfx.win(); save.wins++; } else { sfx.lose(); save.baby.adversity++; }
+
+      const m = b.mvp;
+      const tot = Math.max(1, m.base + m.essence + m.mind + m.tagin);
+      const pct = v => Math.round((v / tot) * 100);
+      const pB = pct(m.base), pE = pct(m.essence), pM = pct(m.mind), pT = Math.max(0, 100 - pB - pE - pM);
+
+      $("mvpTitle").textContent = won ? "🏆 勝利！MVP 戰報分析" : "💫 落敗 — 戰術覆盤";
+      $("mvpTitle").style.color = won ? "#fde047" : "#fda4af";
+      $("mvpSubtitle").textContent = `${b.cfg.title} ・ ${m.turns} 回合 ・ 暗牌讀心勝出 ${m.wins} 次`;
+
+      $("mvpBars").innerHTML = [
+        ["📊 基礎四維養成", pB, "#38bdf8"],
+        ["💎 精髓與神話共鳴", pE, "#e879f9"],
+        ["🧠 三向暗牌讀心", pM, "#fde047"],
+        ["🔄 小隊換手援護", pT, "#34d399"]
+      ].map(([l, v, c]) => `<div class="mvp-bar-row"><div class="mvp-bar-head"><span>${l}</span><span class="font-mono" style="color:${c};">${v}%</span></div><div class="mvp-bar-track"><div class="mvp-bar-fill" style="width:${v}%;background:${c};"></div></div></div>`).join("");
+
+      if (won) {
+        let unlockMsg = "";
+        if (b.cfg.floor && b.cfg.floor > save.maxTowerCleared) {
+          save.maxTowerCleared = b.cfg.floor;
+          unlockMsg = `<div style="color:#6ee7b7;font-weight:900;margin-top:4px;">🔓 ${b.cfg.unlockText}</div>`;
+          if (b.cfg.floor === 5) save.sparks++;
+        } else if (b.cfg.floor === 5) {
+          save.sparks++;
+        }
+        const pool = b.cfg.dropPool || ["fire", "iron"];
+        const dropId = pool[Math.floor(Math.random() * pool.length)];
+        save.essences[dropId] = (save.essences[dropId] || 0) + 1;
+        const e = ESSENCES[dropId];
+        $("mvpLootBox").innerHTML = `<div style="color:#fde047;font-weight:900;">🎁 獲得精髓：${e.icon} ${e.name} (${e.rarity}) ×1</div><div style="color:#cbd5e1;">${e.desc}</div>${unlockMsg}`;
+      } else {
+        $("mvpLootBox").innerHTML = `<div style="color:#fda4af;font-weight:900;">🧠 戰術覆盤建議（已累積逆境值，可觸發特殊進化！）</div><div style="color:#e2e8f0;margin-top:2px;">${b.cfg.tip || "觀察敵方上方的傾向與明牌精髓，善用換手援護技與暗牌克制反殺！"}</div>`;
+      }
+
+      persistSave();
+      renderAll();
+      $("drawerMvp").classList.remove("hidden");
+    }
+
+    /*************************************************************************
+     * 10. 3 階 AI 究極體覺醒 & 好友戰隊挑戰碼 (匯出/匯入 LINE 互打)
+     *************************************************************************/
+    function triggerUltimateAwaken() {
+      const uid = $("selAwkPet").value, e1 = $("selAwkE1").value, e2 = $("selAwkE2").value;
+      const pet = save.roster.find(r => r.uid === uid);
+      if (!pet || !e1 || !e2 || e1 === e2 || save.sparks <= 0) { toast("需選擇 1 隻 2 階怪獸、2 顆不同精髓與 1 顆創世火種！"); return; }
+      if ((save.essences[e1] || 0) <= 0 || (save.essences[e2] || 0) <= 0) { toast("精髓數量不足！"); return; }
+
+      save.sparks--; save.essences[e1]--; save.essences[e2]--;
+      const res = getResonance([e1, e2]);
+      const sp = SPECIES[pet.speciesId] || SPECIES.lion_king;
+      const boost = res ? 1.24 : 1.18;
+      pet.stage = 3;
+      pet.essences = [e1, e2];
+      pet.hueShift = ((e1.charCodeAt(0) * 41 + e2.charCodeAt(0) * 67) % 300) + 25;
+      pet.stats = { hp: Math.round(sp.base.hp * boost), atk: Math.round(sp.base.atk * boost), def: Math.round(sp.base.def * boost), spd: Math.round(sp.base.spd * boost) };
+      pet.name = res ? `${res.name.slice(0,2)}・究極${sp.name.slice(-2)}` : `${ESSENCES[e1].name.slice(0,2)}${ESSENCES[e2].name.slice(0,2)}・${sp.name.slice(-2)}`;
+      pet.lore = res ? `【3階究極體】熔煉雙精髓引爆神話共鳴【${res.name}】：${res.desc}` : `【3階究極體】融合雙精髓誕生的專屬變異神寵。`;
+      if (res && !save.discoveredRes.includes(res.id)) save.discoveredRes.push(res.id);
+
+      sfx.resonance(); flashCanvas("#e879f9", 0.55); spawnParticles(0.5, 0.48, "#fde047", 26, 2.6);
+      showCutIn(res ? `🌟 究極覺醒！【${res.name}】誕生！` : `✨ 3 階究極體【${pet.name}】降臨！`);
+      persistSave(); renderAll();
+    }
+
+    function encodeUtf8Base64(obj) {
+      const json = JSON.stringify(obj);
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+    function decodeUtf8Base64(str) {
+      return JSON.parse(decodeURIComponent(escape(atob(str.trim()))));
+    }
+
+    function copyTextFallback(textareaEl, okMsg) {
+      textareaEl.select();
+      textareaEl.setSelectionRange(0, 99999);
+      try { document.execCommand("copy"); toast(okMsg); } catch { toast("已產生代碼，請手動長按全選複製！"); }
+    }
+
+    function exportFriendTeamCode() {
+      const squad = save.activeSquadIds.map(id => save.roster.find(r => r.uid === id)).filter(Boolean);
+      if (squad.length === 0) { toast("請先培育至少 1 隻 2 階怪獸編入小隊，才能匯出戰隊挑戰碼！"); return; }
+      const ai = $("selDefenseAi").value;
+      save.defenseAi = ai; persistSave();
+      const payload = {
+        t: "PTV6_TEAM",
+        ai,
+        gen: save.gen,
+        sq: squad.map(p => ({ sp: p.speciesId, n: p.name, st: p.stats, es: p.essences, h: p.hueShift || 0 }))
+      };
+      const code = "PTV6-" + encodeUtf8Base64(payload);
+      $("txtFriendCode").value = code;
+      copyTextFallback($("txtFriendCode"), "📤 戰隊挑戰碼已複製！直接貼到 LINE 讓朋友匯入踢館！");
+    }
+
+    function importAndFightFriendCode() {
+      const raw = $("txtFriendCode").value.trim();
+      if (!raw.startsWith("PTV6-")) { toast("無效的戰隊挑戰碼（須以 PTV6- 開頭）"); return; }
+      try {
+        const data = decodeUtf8Base64(raw.slice(5));
+        if (data.t !== "PTV6_TEAM" || !Array.isArray(data.sq) || data.sq.length === 0) throw new Error();
+        const wMap = { aggro:{strike:0.52,counter:0.22,break:0.26}, guard:{strike:0.22,counter:0.52,break:0.26}, balanced:{strike:0.34,counter:0.33,break:0.33} };
+        const w = wMap[data.ai] || wMap.balanced;
+        const cfg = {
+          id: "friend_pvp", mode: "pvp", adaptive: true,
+          title: `好友踢館（Gen-${data.gen || 1} 戰隊）`,
+          dropPool: ["fire", "iron", "thunder", "poison"],
+          squad: data.sq.map(m => {
+            const sp = SPECIES[m.sp] || SPECIES.lion_king;
+            return { name: m.n, shape: sp.shape, pal: sp.pal, hp: m.st.hp, atk: m.st.atk, def: m.st.def, spd: m.st.spd, breakMax: 3, essences: m.es || [], hueShift: m.h || 0, tendencyText: `好友戰術：${data.ai==="aggro"?"侵略":data.ai==="guard"?"防守":"均衡"}`, weights: w };
+          })
+        };
+        $("drawerSettings").classList.add("hidden");
+        startMatch(cfg);
+      } catch {
+        toast("解析挑戰碼失敗，請確認是否完整複製！");
+      }
+    }
+
+    /*************************************************************************
+     * 11. 全介面同步渲染函式
+     *************************************************************************/
+    function renderAll() {
+      const inB = runtime.tab === "battle" && runtime.battle;
+      const totEss = Object.values(save.essences).reduce((a, b) => a + b, 0);
+      $("bagCount").textContent = totEss;
+
+      // 頂部狀態列
+      if (runtime.tab === "raise") {
+        const b = save.baby;
+        $("topName").textContent = b.name;
+        $("topStageBadge").textContent = b.stage === 0 ? "0階幼體" : "1階成長";
+        $("topStageBadge").className = `badge ${b.stage === 0 ? "b-s0" : "b-s1"}`;
+        $("topApChip").textContent = `⏳ AP ${b.ap}/${b.maxAp}`;
+        $("topStaVal").textContent = b.stamina;
+        $("topStaBar").style.width = b.stamina + "%";
+        $("topStaBar").style.background = b.stamina < 30 ? "#fb7185" : "linear-gradient(90deg,#10b981,#34d399)";
+        $("topGenChip").textContent = `Gen-${save.gen}`;
+      } else {
+        $("topName").textContent = inB ? runtime.battle.cfg.title : `試煉塔 ${save.maxTowerCleared}/5 層`;
+        $("topStageBadge").textContent = inB ? `第 ${runtime.battle.turn} 回合` : `🏆 ${save.wins}勝`;
+        $("topStageBadge").className = `badge ${inB ? "b-s2" : "b-s3"}`;
+        $("topApChip").textContent = `🔥火種 ×${save.sparks}`;
+        $("topStaVal").textContent = `${save.activeSquadIds.length}/${getUnlockedSquadSlots()}`;
+        $("topStaBar").style.width = `${(save.activeSquadIds.length / 3) * 100}%`;
+        $("topGenChip").textContent = `槽位 ${getUnlockedEssenceSlots()}格`;
+      }
+
+      // 舞台 HUD
+      $("hudRaise").classList.toggle("hidden", !!inB);
+      $("hudBattle").classList.toggle("hidden", !inB);
+      $("geneStrip").classList.toggle("hidden", runtime.tab !== "raise");
+
+      if (runtime.tab === "raise") {
+        const b = save.baby;
+        const pred = SPECIES[predictNextEvolution(b)];
+        $("omenText").textContent = `📡 進化預兆：${pred.name}（${CARD_META[pred.card].icon}${CARD_META[pred.card].name}傾向）`;
+        $("omenSub").textContent = `潛力 ${b.potential}${b.stamina < 30 ? " ⚠️疲勞" : ""}`;
+        $("gStr").textContent = b.genes.str; $("gStrBar").style.width = b.genes.str + "%";
+        $("gVit").textContent = b.genes.vit; $("gVitBar").style.width = b.genes.vit + "%";
+        $("gSpd").textContent = b.genes.spd; $("gSpdBar").style.width = b.genes.spd + "%";
+        $("gDsc").textContent = b.genes.dsc; $("gDscBar").style.width = b.genes.dsc + "%";
+      } else if (!inB) {
+        const pet = save.roster.find(r => r.uid === runtime.selectedPetUid) || save.roster[0];
+        $("omenText").textContent = pet ? `✨ ${pet.name}（${pet.stage}階）` : "尚未有 2 階成熟體，請先完成養成！";
+        $("omenSub").textContent = pet && getResonance(pet.essences) ? `✨${getResonance(pet.essences).name}` : `名冊 ${save.roster.length} 隻`;
+      } else {
+        renderBattleHUD();
+      }
+
+      // 分頁顯示與鎖定
+      $("tabRaise").classList.toggle("hidden", runtime.tab !== "raise");
+      $("tabBattle").classList.toggle("hidden", runtime.tab !== "battle");
+      $("tabSquad").classList.toggle("hidden", runtime.tab !== "squad");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === runtime.tab));
+      const lockNav = Boolean(inB && !runtime.battle.ended) || Boolean(runtime.mg);
+      ["navRaise", "navBattle", "navSquad"].forEach(id => $(id).disabled = lockNav);
+
+      // 分頁 1 控制
+      if (runtime.tab === "raise") {
+        const noAp = save.baby.ap <= 0;
+        ["btnTrainCharge", "btnTrainRock", "btnFeed", "btnExplore"].forEach(id => $(id).disabled = noAp);
+        $("btnEvolve").disabled = !noAp;
+        $("btnEvolveTxt").textContent = noAp
+          ? (save.baby.stage === 0 ? "⚡ 立即破殼進化為 1 階！" : "👑 進化為 2 階成熟體並加入名冊！")
+          : `完成剩餘 ${save.baby.ap} 回合培育即可進化`;
+      }
+      if (runtime.tab === "battle") renderBattleControls();
+      if (runtime.tab === "squad") renderSquadTab();
+    }
+
+    function renderBattleHUD() {
+      const b = runtime.battle; if (!b) return;
+      const p = b.pActive, e = b.eActive;
+      $("bPName").textContent = p.name;
+      $("bPHpTxt").textContent = `${p.hp}/${p.maxHp}`;
+      $("bPHpBar").style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+      $("bPRageTxt").textContent = `🔥怒 ${p.rage}%`;
+      $("bPStatusTxt").textContent = [p.shield>0?`🛡️${p.shield}`:"", p.burn>0?`🔥${p.burn}`:"", p.poison>0?`☣️${p.poison}`:""].filter(Boolean).join(" ");
+
+      $("bEName").textContent = `${e.name}${b.eSquad.length > 1 ? ` (${b.eSquad.filter(u=>!u.ko).length}寵)` : ""}`;
+      $("bEHpTxt").textContent = `${e.hp}/${e.maxHp}`;
+      $("bEHpBar").style.width = `${Math.max(0, (e.hp / e.maxHp) * 100)}%`;
+      $("bEBreakPips").innerHTML = Array.from({ length: e.breakMax }, (_, i) => `<span class="break-pip ${i < e.breakCur ? (e.armorActive ? "armor" : "on") : ""}"></span>`).join("");
+      $("bEStatusTxt").textContent = [e.armorActive?"🛡️礦甲":"", e.stunned?"💫崩潰":"", e.burn>0?`🔥${e.burn}`:"", e.poison>0?`☣️${e.poison}`:""].filter(Boolean).join(" ");
+
+      const e1 = e.essences[0] ? ESSENCES[e.essences[0]] : null;
+      const e2 = e.essences[1] ? ESSENCES[e.essences[1]] : null;
+      let intel = e1 ? `<span class="badge r-${e1.rarity}">明:${e1.icon}${e1.name}</span>` : "";
+      if (e.revealedHidden) {
+        if (e2) intel += `<span class="badge r-${e2.rarity}">暗:${e2.icon}${e2.name}</span>`;
+        if (e.res) intel += `<span class="badge b-s3">✨${e.res.name}</span>`;
+      } else intel += `<span class="badge b-unk">暗: ??? 未知血脈</span>`;
+      $("bEIntelEss").innerHTML = intel;
+      $("bETendency").textContent = e.phase2Charge ? "⚠️ 下回必出：蓄力猛攻！" : `${e.tendencyText}${b.lastECard ? `｜上回:${CARD_META[b.lastECard].name}` : ""}`;
+    }
+
+    function renderBattleControls() {
+      const b = runtime.battle;
+      const inB = Boolean(b && !b.ended);
+      $("battleLobby").classList.toggle("hidden", inB);
+      $("battleCombat").classList.toggle("hidden", !inB);
+
+      if (!inB) {
+        $("btnModeTower").classList.toggle("active", runtime.lobbyMode === "tower");
+        $("btnModePvP").classList.toggle("active", runtime.lobbyMode === "pvp");
+        if (runtime.lobbyMode === "tower") {
+          $("matchList").innerHTML = TOWER_FLOORS.map(f => {
+            const locked = f.floor > save.maxTowerCleared + 1;
+            const cleared = f.floor <= save.maxTowerCleared;
+            return `
+              <div class="match-card ${locked ? "locked" : ""}">
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <span class="font-pixel" style="font-size:11.5px;font-weight:900;color:#fff;">${f.title}</span>
+                    <span class="badge ${cleared ? "b-s0" : "b-s2"}">${cleared ? "✓已通關" : "未通關"}</span>
+                  </div>
+                  <div style="font-size:9px;color:#cbd5e1;">${f.sub}</div>
+                  <div style="font-size:8.5px;color:#fde68a;">🎁 ${f.unlockText}</div>
+                </div>
+                <button type="button" data-tower="${f.id}" class="btn btn-strike" style="height:32px;padding:0 10px;font-size:10.5px;flex-shrink:0;" ${locked ? "disabled" : ""}>
+                  ${locked ? "🔒" : "挑戰"}
+                </button>
+              </div>`;
+          }).join("");
+          $("matchList").querySelectorAll("[data-tower]").forEach(btn => {
+            btn.addEventListener("click", () => startMatch(TOWER_FLOORS.find(x => x.id === btn.dataset.tower)));
+          });
+        } else {
+          $("matchList").innerHTML = `
+            <button id="btnOpenFriendQuick" type="button" class="btn btn-gold" style="width:100%;height:34px;font-size:11.5px;flex-shrink:0;">
+              📤 匯出我的戰隊挑戰碼 / 📥 匯入朋友戰隊踢館
+            </button>` + PVP_RIVALS.map(r => `
+            <div class="match-card">
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <span class="font-pixel" style="font-size:11.5px;font-weight:900;color:#fff;">${r.title}</span>
+                  <span class="badge b-s1">${r.squad.length}寵</span>
+                </div>
+                <div style="font-size:9px;color:#cbd5e1;">${r.sub}</div>
+              </div>
+              <button type="button" data-pvp="${r.id}" class="btn btn-cosmic" style="height:32px;padding:0 10px;font-size:10.5px;flex-shrink:0;">踢館</button>
+            </div>`).join("");
+          $("btnOpenFriendQuick").addEventListener("click", () => { sfx.tap(); $("drawerSettings").classList.remove("hidden"); });
+          $("matchList").querySelectorAll("[data-pvp]").forEach(btn => {
+            btn.addEventListener("click", () => startMatch(PVP_RIVALS.find(x => x.id === btn.dataset.pvp)));
+          });
+        }
+        return;
+      }
+
+      const reserves = b.pSquad.map((u, i) => ({ u, i })).filter(x => x.i !== b.pIdx);
+      [0, 1].forEach(slot => {
+        const btn = $("btnSwap" + slot), item = reserves[slot];
+        if (!item) { btn.textContent = "空編隊位"; btn.disabled = true; }
+        else {
+          const pct = Math.round((item.u.hp / item.u.maxHp) * 100);
+          btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔄${item.u.name.slice(-3)}</span><span class="font-mono" style="color:${item.u.ko?"#fb7185":"#6ee7b7"};">${item.u.ko?"KO":pct+"%"}</span>`;
+          btn.disabled = b.busy || item.u.ko || b.swapCd > 0;
+        }
+      });
+
+      const p = b.pActive;
+      const uBtn = $("btnArmUlt");
+      uBtn.disabled = b.busy || p.rage < 100;
+      uBtn.className = `ult-btn ${b.ultArmed ? "armed" : p.rage >= 100 ? "ready" : ""}`;
+      uBtn.textContent = b.ultArmed ? "🔥 奧義已注入" : p.rage >= 100 ? "🔥 注入奧義!" : `🔥 奧義 ${p.rage}%`;
+
+      [["strike","cardStrike","tagStrike"],["counter","cardCounter","tagCounter"],["break","cardBreak","tagBreak"]].forEach(([k, bid, tid]) => {
+        const btn = $(bid), tag = $(tid);
+        btn.disabled = b.busy;
+        const mEss = p.essences.filter(eid => ESSENCES[eid].card === k);
+        const rBoost = p.res && p.res.card === k;
+        const spBoost = p.card === k;
+        btn.classList.toggle("card-threat-up", rBoost || mEss.length > 0 || spBoost);
+        tag.textContent = rBoost ? `★ ${p.res.name}` : mEss.length ? `★ ${mEss.map(id=>ESSENCES[id].icon+ESSENCES[id].name).join("")}` : spBoost ? "★ 物種專精" : "標準指令";
+      });
+      $("btnAutoGear").textContent = AUTO_GEARS[b.autoIdx].label;
+    }
+
+    function renderSquadTab() {
+      $("btnSubSquad").classList.toggle("active", runtime.squadSub === "squad");
+      $("btnSubAwaken").classList.toggle("active", runtime.squadSub === "awaken");
+      $("subSquadPanel").classList.toggle("hidden", runtime.squadSub !== "squad");
+      $("subAwakenPanel").classList.toggle("hidden", runtime.squadSub !== "awaken");
+
+      if (runtime.squadSub === "squad") {
+        const maxSlots = getUnlockedSquadSlots();
+        $("rosterCountTxt").textContent = `名冊 ${save.roster.length} 隻`;
+        $("activeSquadGrid").innerHTML = [0, 1, 2].map(idx => {
+          if (idx >= maxSlots) return `<div class="squad-card locked"><span style="font-size:10px;color:#64748b;">🔒 通關第${idx}層解鎖</span></div>`;
+          const p = save.roster.find(r => r.uid === save.activeSquadIds[idx]);
+          if (!p) return `<div class="squad-card"><span style="font-size:10px;color:#64748b;">空出戰位</span></div>`;
+          const res = getResonance(p.essences);
+          return `<div class="squad-card ${runtime.selectedPetUid===p.uid?"selected":""}" data-pick="${p.uid}">
+            <span class="badge ${p.stage===3?"b-s3":"b-s2"}">${idx===0?"先鋒":"援護"+idx}</span>
+            <div style="font-size:10px;font-weight:900;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</div>
+            <div style="font-size:8.5px;color:#fde68a;">${res?"✨"+res.name:p.essences.map(e=>ESSENCES[e].icon).join(" ")||"點此配精髓"}</div>
+          </div>`;
+        }).join("");
+
+        $("activeSquadGrid").querySelectorAll("[data-pick]").forEach(el => {
+          el.addEventListener("click", () => { sfx.tap(); runtime.selectedPetUid = el.dataset.pick; renderAll(); openBagDrawer(); });
+        });
+
+        $("rosterList").innerHTML = save.roster.length === 0
+          ? `<div style="text-align:center;font-size:10.5px;color:#64748b;padding:14px;">尚無 2 階成熟體，請先在「🌱 養成」完成培育！</div>`
+          : save.roster.map(p => {
+              const inSq = save.activeSquadIds.includes(p.uid);
+              const sp = SPECIES[p.speciesId] || SPECIES.lion_king;
+              return `<div class="slot-card" style="padding:5px 8px;">
+                <div style="flex:1;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:4px;"><span class="badge ${p.stage===3?"b-s3":"b-s2"}">${p.stage}階</span><span style="font-size:11px;font-weight:900;color:#fff;">${p.name}</span></div>
+                  <div style="font-size:8.5px;color:#94a3b8;">援護【${sp.assist.name}】：${sp.assist.desc}</div>
+                </div>
+                <button type="button" data-sq="${p.uid}" class="btn ${inSq?"btn-emerald":""}" style="height:26px;padding:0 8px;font-size:10px;">${inSq?"✓出戰中":"編入"}</button>
+              </div>`;
+            }).join("");
+
+        $("rosterList").querySelectorAll("[data-sq]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.sq; sfx.tap();
+            if (save.activeSquadIds.includes(id)) save.activeSquadIds = save.activeSquadIds.filter(x => x !== id);
+            else {
+              if (save.activeSquadIds.length >= getUnlockedSquadSlots()) save.activeSquadIds.pop();
+              save.activeSquadIds.push(id);
+            }
+            runtime.selectedPetUid = id; persistSave(); renderAll();
+          });
+        });
+      } else {
+        const unlocked = save.maxTowerCleared >= 5 || save.sparks > 0;
+        $("awakenLockedBox").classList.toggle("hidden", unlocked);
+        $("awakenForgeBox").classList.toggle("hidden", !unlocked);
+        if (unlocked) {
+          $("selAwkPet").innerHTML = save.roster.length ? save.roster.map(p => `<option value="${p.uid}">[${p.stage}階] ${p.name}</option>`).join("") : `<option value="">（尚無 2 階怪獸）</option>`;
+          const eOpts = Object.values(ESSENCES).map(e => `<option value="${e.id}">[${e.rarity}] ${e.icon}${e.name} (×${save.essences[e.id]||0})</option>`).join("");
+          $("selAwkE1").innerHTML = eOpts; $("selAwkE2").innerHTML = eOpts;
+          $("selAwkE2").value = $("selAwkE1").value === "fire" ? "blood" : "fire";
+          updateAwkPreview();
+        }
+      }
+    }
+
+    function updateAwkPreview() {
+      const e1 = $("selAwkE1").value, e2 = $("selAwkE2").value;
+      const res = getResonance([e1, e2]);
+      $("awkPreview").innerHTML = e1 === e2
+        ? `<span style="color:#fda4af;">請選擇 2 顆不同精髓！</span>`
+        : res ? `<span style="color:#fde047;font-weight:900;">🌟 神話共鳴【${res.name}】</span><br/>${res.desc}`
+              : `<span style="color:#a5f3fc;">雙精髓究極變異（全屬性 +18%，持有火種 ×${save.sparks}）</span>`;
+    }
+
+    /*************************************************************************
+     * 12. 抽屜系統：精髓背包 / 1→4→12 進化樹與共鳴圖鑑 / 餵食 / 探險
+     *************************************************************************/
+    function openBagDrawer() {
+      sfx.tap();
+      if (save.roster.length === 0) {
+        $("bagPetSelect").innerHTML = `<option value="">（尚無 2 階成熟體可鑲嵌）</option>`;
+        $("bagEquippedSlots").innerHTML = "";
+      } else {
+        $("bagPetSelect").innerHTML = save.roster.map(p => `<option value="${p.uid}">${p.name} (${p.stage}階)</option>`).join("");
+        if (save.roster.some(r => r.uid === runtime.selectedPetUid)) $("bagPetSelect").value = runtime.selectedPetUid;
+        else runtime.selectedPetUid = save.roster[0].uid;
+
+        const pet = save.roster.find(r => r.uid === runtime.selectedPetUid);
+        const maxS = getUnlockedEssenceSlots();
+        $("bagEquippedSlots").innerHTML = [0, 1].map(idx => {
+          if (idx >= maxS) return `<div class="slot-card"><span style="font-size:9.5px;color:#64748b;">🔒 通關第1層解鎖暗牌槽</span></div>`;
+          const eid = pet.essences[idx], e = eid ? ESSENCES[eid] : null;
+          return `<div class="slot-card" style="padding:5px 8px;border-color:${e?e.color:"#334155"};">
+            <div><div style="font-size:8.5px;color:#94a3b8;">${idx===0?"槽1(明牌)":"槽2(暗牌)"}</div><div style="font-size:11px;font-weight:900;">${e?e.icon+e.name:"空槽位"}</div></div>
+            ${e ? `<button type="button" data-rm="${eid}" class="pill-btn" style="height:22px;">卸下</button>` : ""}
+          </div>`;
+        }).join("");
+        $("bagEquippedSlots").querySelectorAll("[data-rm]").forEach(btn => {
+          btn.addEventListener("click", () => { pet.essences = pet.essences.filter(x => x !== btn.dataset.rm); persistSave(); renderAll(); openBagDrawer(); });
+        });
+      }
+
+      const pet = save.roster.find(r => r.uid === runtime.selectedPetUid);
+      $("bagList").innerHTML = Object.values(ESSENCES).map(e => {
+        const cnt = save.essences[e.id] || 0;
+        const eq = pet && pet.essences.includes(e.id);
+        return `<div class="slot-card" style="border-color:${eq?e.color:"#334155"};">
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:4px;"><span class="badge r-${e.rarity}">${e.rarity}</span><span style="font-size:11.5px;font-weight:900;">${e.icon}${e.name}</span><span class="font-mono" style="font-size:10px;color:#fde047;">×${cnt}</span></div>
+            <div style="font-size:9px;color:#94a3b8;margin-top:2px;">${e.desc}</div>
+          </div>
+          <button type="button" data-eq="${e.id}" class="btn ${eq?"btn-emerald":"btn-counter"}" style="height:28px;padding:0 9px;font-size:10px;" ${!pet||eq||cnt<=0?"disabled":""}>${eq?"已裝":"鑲嵌"}</button>
+        </div>`;
+      }).join("");
+
+      $("bagList").querySelectorAll("[data-eq]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (!pet) return;
+          const eid = btn.dataset.eq, maxS = getUnlockedEssenceSlots();
+          if (pet.essences.length >= maxS) pet.essences.shift();
+          pet.essences.push(eid);
+          const res = getResonance(pet.essences);
+          if (res && !save.discoveredRes.includes(res.id)) { save.discoveredRes.push(res.id); sfx.resonance(); toast(`✨ 解鎖隱藏共鳴【${res.name}】！`); }
+          else sfx.good();
+          persistSave(); renderAll(); openBagDrawer();
+        });
+      });
+      $("drawerBag").classList.remove("hidden");
+    }
+
+    function openCodexDrawer() {
+      sfx.tap();
+      $("btnCodexTree").classList.toggle("active", runtime.codexSub === "tree");
+      $("btnCodexRes").classList.toggle("active", runtime.codexSub === "res");
+
+      if (runtime.codexSub === "tree") {
+        const s2List = Object.values(SPECIES).filter(s => s.stage === 2);
+        $("codexBody").innerHTML = s2List.map(s => {
+          const found = save.discoveredSpecies.includes(s.id);
+          return `<div class="slot-card" style="flex-direction:column;align-items:flex-start;gap:2px;border-color:${found?"#38bdf8":"#334155"};">
+            <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11.5px;font-weight:900;color:${found?"#fff":"#94a3b8"};">${found ? s.name : "？？？"} <span style="font-size:9px;color:#67e8f9;">(${s.cond})</span></span>
+              <span class="badge ${found?"b-s2":"b-unk"}">${found?"已解鎖":"未發現"}</span>
+            </div>
+            <div style="font-size:9.5px;color:${found?"#cbd5e1":"#64748b"};">援護技【${s.assist.name}】：${s.assist.desc}</div>
+          </div>`;
+        }).join("");
+      } else {
+        $("codexBody").innerHTML = RESONANCES.map(r => {
+          const found = save.discoveredRes.includes(r.id);
+          const e1 = ESSENCES[r.pair[0]], e2 = ESSENCES[r.pair[1]];
+          return `<div class="slot-card" style="flex-direction:column;align-items:flex-start;gap:2px;border-color:${found?"#fde047":"#334155"};">
+            <div style="width:100%;display:flex;justify-content:space-between;">
+              <span style="font-size:11.5px;font-weight:900;color:${found?"#fde047":"#cbd5e1"};">${e1.icon}${e1.name} ＋ ${e2.icon}${e2.name} ＝ ${found?`【${r.name}】`:"？？？"}</span>
+              <span class="badge ${found?"b-s3":"b-unk"}">${found?"已解鎖":"未解鎖"}</span>
+            </div>
+            <div style="font-size:9.5px;color:${found?"#e2e8f0":"#64748b"};">${found ? r.desc : "同時鑲嵌或 3 階覺醒熔煉即可解鎖神話詞條！"}</div>
+          </div>`;
+        }).join("");
+      }
+      $("drawerCodex").classList.remove("hidden");
+    }
+
+    function openFeedDrawer() {
+      if (save.baby.ap <= 0 || runtime.mg) return;
+      sfx.tap();
+      $("feedList").innerHTML = FOODS.map(f => `
+        <button type="button" data-food="${f.id}" class="btn" style="width:100%;flex-direction:column;align-items:flex-start;padding:9px;text-align:left;">
+          <div style="width:100%;display:flex;justify-content:space-between;"><span style="font-size:12.5px;">${f.icon} ${f.name}</span><span class="font-mono" style="font-size:9.5px;color:#67e8f9;">${f.tag}</span></div>
+          <span style="font-size:9.5px;color:#94a3b8;font-weight:500;margin-top:2px;">${f.desc}</span>
+        </button>`).join("");
+      $("feedList").querySelectorAll("[data-food]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const f = FOODS.find(x => x.id === btn.dataset.food), b = save.baby;
+          b.ap = Math.max(0, b.ap - 1); b.stamina = clamp(b.stamina + f.eff.sta);
+          b.genes.str = clamp(b.genes.str + f.eff.str); b.genes.vit = clamp(b.genes.vit + f.eff.vit);
+          b.genes.spd = clamp(b.genes.spd + f.eff.spd); b.genes.dsc = clamp(b.genes.dsc + f.eff.dsc);
+          b.diet[f.diet] = (b.diet[f.diet] || 0) + 1;
+          $("drawerFeed").classList.add("hidden"); sfx.good(); spawnParticles(0.5, 0.48, "#34d399", 14, 1.8);
+          $("stageSpeech").textContent = `吃下 ${f.name}！體力回升且基因預兆產生變化！`;
+          persistSave(); renderAll();
+        });
+      });
+      $("drawerFeed").classList.remove("hidden");
+    }
+
+    function openExploreEvent() {
+      if (save.baby.ap <= 0 || runtime.mg) return;
+      sfx.tap();
+      const ev = EVENTS[save.baby.evIdx % EVENTS.length];
+      $("evTitle").textContent = ev.title; $("evDesc").textContent = ev.desc;
+      $("evChoices").innerHTML = ev.choices.map((c, i) => `
+        <button type="button" data-ev="${i}" class="btn" style="width:100%;flex-direction:column;align-items:flex-start;padding:7px 9px;text-align:left;">
+          <span style="font-size:11px;">${i===0?"A.":"B."} ${c.label}</span>
+          <span class="font-mono" style="font-size:9px;color:#67e8f9;">${c.hint}</span>
+        </button>`).join("");
+      $("evChoices").querySelectorAll("[data-ev]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const c = ev.choices[Number(btn.dataset.ev)], b = save.baby;
+          b.evIdx++; b.ap = Math.max(0, b.ap - 1); b.stamina = clamp(b.stamina - 12);
+          b.genes.str = clamp(b.genes.str + (c.eff.str||0)); b.genes.vit = clamp(b.genes.vit + (c.eff.vit||0));
+          b.genes.spd = clamp(b.genes.spd + (c.eff.spd||0)); b.genes.dsc = clamp(b.genes.dsc + (c.eff.dsc||0));
+          b.potential = clamp(b.potential + (c.eff.pot||0));
+          $("evOverlay").classList.add("hidden");
+          if (Math.random() < 0.30) {
+            const drop = Math.random() < 0.5 ? "fire" : "iron";
+            save.essences[drop] = (save.essences[drop] || 0) + 1;
+            sfx.perfect(); toast(`🧭 探險拾獲精髓：${ESSENCES[drop].icon}${ESSENCES[drop].name}！`);
+          } else sfx.good();
+          $("stageSpeech").textContent = `完成探險抉擇！目前潛力 ${b.potential}！`;
+          persistSave(); renderAll();
+        });
+      });
+      $("evOverlay").classList.remove("hidden");
+    }
+
+    /*************************************************************************
+     * 13. 全域事件綁定與啟動
+     *************************************************************************/
+    $("btnBag").addEventListener("click", openBagDrawer);
+    $("btnCodex").addEventListener("click", openCodexDrawer);
+    $("btnSettings").addEventListener("click", () => { sfx.tap(); $("selDefenseAi").value = save.defenseAi || "balanced"; $("drawerSettings").classList.remove("hidden"); });
+
+    $("bagPetSelect").addEventListener("change", () => { runtime.selectedPetUid = $("bagPetSelect").value; openBagDrawer(); renderAll(); });
+    $("btnCodexTree").addEventListener("click", () => { runtime.codexSub = "tree"; openCodexDrawer(); });
+    $("btnCodexRes").addEventListener("click", () => { runtime.codexSub = "res"; openCodexDrawer(); });
+
+    $("btnMuteToggle").addEventListener("click", () => {
+      sfx.on = !sfx.on; $("btnMuteToggle").textContent = sfx.on ? "🔊 音效：開" : "🔇 音效：關";
+      if (sfx.on) sfx.tap();
+    });
+    $("btnExportFriend").addEventListener("click", exportFriendTeamCode);
+    $("btnImportFriend").addEventListener("click", importAndFightFriendCode);
+
+    $("btnExportSave").addEventListener("click", () => {
+      $("txtSaveCode").value = "SAVE6-" + encodeUtf8Base64(save);
+      copyTextFallback($("txtSaveCode"), "💾 完整存檔碼已複製！");
+    });
+    $("btnImportSave").addEventListener("click", () => {
+      const raw = $("txtSaveCode").value.trim();
+      if (!raw.startsWith("SAVE6-")) { toast("無效的存檔碼！"); return; }
+      try {
+        const parsed = decodeUtf8Base64(raw.slice(6));
+        if (parsed.version !== 6) throw new Error();
+        save = Object.assign(makeFreshState(), parsed);
+        persistSave(); $("drawerSettings").classList.add("hidden"); renderAll();
+        toast("💾 存檔已成功還原！");
+      } catch { toast("存檔碼格式錯誤！"); }
+    });
+
+    $("btnTesterBoost").addEventListener("click", () => {
+      Object.keys(ESSENCES).forEach(k => save.essences[k] = (save.essences[k] || 0) + 2);
+      save.maxTowerCleared = Math.max(save.maxTowerCleared, 2);
+      save.sparks = Math.max(save.sparks, 2);
+      if (save.roster.length === 0) {
+        ["lion_king", "iron_turtle", "wind_hawk"].forEach((sid, idx) => {
+          const sp = SPECIES[sid];
+          const uid = "test_" + sid + "_" + idx;
+          save.roster.push({ uid, speciesId: sid, stage: 2, name: sp.name, stats: { ...sp.base }, essences: [], hueShift: 0, lore: "測試員加速模式解鎖" });
+          save.activeSquadIds.push(uid);
+          if (!save.discoveredSpecies.includes(sid)) save.discoveredSpecies.push(sid);
+        });
+      }
+      persistSave(); sfx.resonance(); renderAll();
+      toast("🧪 測試員加速模式已啟用！已贈送全精髓×2、火種×2與3隻2階示範寵！");
+    });
+
+    $("btnResetSave").addEventListener("click", () => {
+      if (!runtime.resetArmed) {
+        runtime.resetArmed = true;
+        $("btnResetSave").textContent = "⚠️ 再按一次確認清空所有存檔！";
+        setTimeout(() => { runtime.resetArmed = false; $("btnResetSave").textContent = "🗑️ 重置所有存檔（白手起家重來）"; }, 3000);
+        return;
+      }
+      runtime.resetArmed = false;
+      localStorage.removeItem(SAVE_KEY);
+      save = makeFreshState();
+      runtime.battle = null; runtime.tab = "raise";
+      $("drawerSettings").classList.add("hidden");
+      renderAll(); toast("🥚 已重置所有存檔，重新白手起家！");
+    });
+
+    document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => { sfx.tap(); $(b.dataset.close).classList.add("hidden"); }));
+    ["drawerBag","drawerCodex","drawerSettings","drawerFeed","drawerMvp"].forEach(id => {
+      $(id).addEventListener("click", e => { if (e.target === $(id)) $(id).classList.add("hidden"); });
+    });
+
+    $("btnTrainCharge").addEventListener("click", startChargeMiniGame);
+    $("btnTrainRock").addEventListener("click", startRockMiniGame);
+    $("btnFeed").addEventListener("click", openFeedDrawer);
+    $("btnExplore").addEventListener("click", openExploreEvent);
+    $("btnEvClose").addEventListener("click", () => { sfx.tap(); $("evOverlay").classList.add("hidden"); });
+    $("btnEvolve").addEventListener("click", evolveBaby);
+    $("btnMgAction").addEventListener("click", tapMiniGame);
+    $("btnMgQuit").addEventListener("click", () => { sfx.tap(); quitMiniGame(); });
+
+    $("btnModeTower").addEventListener("click", () => { sfx.tap(); runtime.lobbyMode = "tower"; renderAll(); });
+    $("btnModePvP").addEventListener("click", () => { sfx.tap(); runtime.lobbyMode = "pvp"; renderAll(); });
+    $("btnSwap0").addEventListener("click", () => triggerTagIn(0));
+    $("btnSwap1").addEventListener("click", () => triggerTagIn(1));
+    $("btnArmUlt").addEventListener("click", () => { if (runtime.battle && !runtime.battle.busy && runtime.battle.pActive.rage >= 100) { sfx.perfect(); runtime.battle.ultArmed = !runtime.battle.ultArmed; renderBattleControls(); } });
+    $("cardStrike").addEventListener("click", () => playMindCard("strike"));
+    $("cardCounter").addEventListener("click", () => playMindCard("counter"));
+    $("cardBreak").addEventListener("click", () => playMindCard("break"));
+    $("btnAutoGear").addEventListener("click", () => {
+      if (!runtime.battle || runtime.battle.ended) return;
+      sfx.tap(); runtime.battle.autoIdx = (runtime.battle.autoIdx + 1) % AUTO_GEARS.length; renderBattleControls();
+      if (runtime.battle.autoIdx > 0 && !runtime.battle.busy) playMindCard("strike");
+    });
+    $("btnRetreat").addEventListener("click", () => { sfx.tap(); runtime.battle = null; renderAll(); });
+    $("btnMvpRematch").addEventListener("click", () => { $("drawerMvp").classList.add("hidden"); if (runtime.lastMatchCfg) startMatch(runtime.lastMatchCfg); });
+    $("btnMvpReturn").addEventListener("click", () => { $("drawerMvp").classList.add("hidden"); runtime.battle = null; renderAll(); });
+
+    $("btnSubSquad").addEventListener("click", () => { sfx.tap(); runtime.squadSub = "squad"; renderAll(); });
+    $("btnSubAwaken").addEventListener("click", () => { sfx.tap(); runtime.squadSub = "awaken"; renderAll(); });
+    $("selAwkE1").addEventListener("change", updateAwkPreview);
+    $("selAwkE2").addEventListener("change", updateAwkPreview);
+    $("btnDoAwaken").addEventListener("click", triggerUltimateAwaken);
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => { if (!btn.disabled) { sfx.tap(); runtime.tab = btn.dataset.tab; renderAll(); } });
+    });
+
+    window.addEventListener("keydown", e => {
+      if (e.code === "Space" && runtime.mg) { e.preventDefault(); tapMiniGame(); }
+    });
+    window.addEventListener("resize", resizeCanvas);
+
+    window.onload = function () {
+      loadSave();
+      resizeCanvas();
+      renderAll();
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>
